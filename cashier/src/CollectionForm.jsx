@@ -53,7 +53,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
       options.current?.querySelector("select,summary")?.focus({preventScroll:true});
     }
   }, [splitActive]);
-  const money = n => format(decimal(n));
+  const money = n => Number.isSafeInteger(n) ? format(n / 100) : "—";
   const [selected, setSelected] = useState([]);
   const [mode, setMode] = useState("full");
   const [split, setSplit] = useState(2);
