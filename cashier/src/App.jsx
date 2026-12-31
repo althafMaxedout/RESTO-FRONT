@@ -20,7 +20,7 @@ const links = [
   { label: "Live orders", text: "Orders", Icon: ConciergeBell },
   { label: "Billing", text: "Billing", Icon: CreditCard },
   { label: "History", text: "History", Icon: Clock3 },
-  { label: "Add products", text: "Add products", Icon: PackagePlus },
+  { label: "Add products", text: "Products", Icon: PackagePlus },
 ];
 
 function Register({ user, signOut }) {
@@ -82,7 +82,7 @@ function Register({ user, signOut }) {
         <nav className="rail" aria-label="Cashier">
           {visible.map(({label,text,Icon}) => <button key={label} aria-label={label} title={label}
             aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
-            <Icon size={22} strokeWidth={1.65}/><span>{label === "Add products" ? "Products" : text}</span>
+            <Icon size={22} strokeWidth={1.65}/><span>{text}</span>
             {label === "Live orders" && !!sync.notifications.length && <i>{sync.notifications.length}</i>}
           </button>)}
         </nav>

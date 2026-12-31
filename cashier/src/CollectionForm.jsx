@@ -24,9 +24,11 @@ function Upi({ order }) {
 }
 
 function CashInput({ value, set, amount, money }) {
+  const [editing, edit] = useState(false);
+  const display = !editing && value && !value.endsWith(".") ? money(minor(value)) : value;
   const put = next => { if (/^\d{0,12}(\.\d{0,2})?$/.test(next)) set(next); };
   return <div className="cash-pad">
-    <label className="cash-entry">Cash received<input inputMode="decimal" aria-label="Cash received" value={value}
+    <label className="cash-entry">Cash received<input inputMode="decimal" aria-label="Cash received" value={display} onFocus={() => edit(true)} onBlur={() => edit(false)}
       placeholder={money(0)} onChange={e => put(e.target.value)} required /></label>
     <div className="keypad">
       <div className="keys">

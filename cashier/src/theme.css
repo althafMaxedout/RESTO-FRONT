@@ -24,7 +24,8 @@
     background:linear-gradient(115deg,#123c3c,#112135 56%,#272546);
   }
   :root[data-theme=dark] {
-    .pos-header,.box { background:var(--glass); }
+    .pos-header,.box { background:var(--glass); border-color:var(--border); }
+    .register .collect-footer button.primary { background:var(--action); color:var(--action-text); border-color:var(--border); }
     .staff-access { background:radial-gradient(ellipse at 5% 0%,#123a32,transparent 60%),var(--night-bg); }
     .staff-login,dialog { background:var(--surface); }
     input:not([type=checkbox],[type=radio]),select,textarea { background:var(--night-field); color:var(--ink); border-color:var(--night-outline); }

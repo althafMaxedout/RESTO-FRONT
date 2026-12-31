@@ -69,17 +69,17 @@
 .pos-header button:hover:enabled, :root .pos-header button.staff-theme:hover:enabled { background: var(--hover); }
 .pos-header button i { position: absolute; top: -3px; right: 0; font-weight: 650; font-style: normal;
   font-size: 11px; line-height: 18px; border-radius: 20px; background: #ad412a; color: white; min-width: 18px; padding: 0 4px; }
-.brand { min-width: 0; flex: 0 1 15%; gap: clamp(8px,1vw,18px); }
+.brand { min-width: 0; flex: 0 1 auto; max-width: min(20vw,400px); gap: clamp(8px,1vw,18px); }
 .brand strong,.operator span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand strong { font-size: clamp(19px,1.96vw,39px); letter-spacing: -.045em; font-weight: 580; }
 .brand>span,.brand img { width: var(--badge); height: var(--badge); flex: none; display:grid; place-items:center;
   background: #fff; color:#154838; border-radius: 30%; object-fit: contain; }
 .brand svg { width: 54%; height: 54%; }
-.rail { flex: 1; justify-content: space-evenly; gap: .28vw; }
+.rail { flex: 1 0 auto; white-space: nowrap; justify-content: space-evenly; gap: .28vw; }
 .rail::before,.rail::after { content:""; height: clamp(26px,2.55vw,44px); width: 1px; background: currentColor; opacity:.3; }
 .rail button {
-  padding: .5vw clamp(8px,1.34vw,30px); min-height: clamp(42px,3.6vw,74px);
-  font-size: clamp(16px,1.48vw,30px); font-weight: 480; gap: .9vw;
+  padding: .5vw clamp(7px,.97vw,26px); min-height: clamp(42px,3.6vw,74px);
+  font-size: clamp(16px,1.42vw,30px); font-weight: 480; gap: .72vw;
 }
 .rail button svg { width: 1.19em; height: 1.19em; }
 .rail button[aria-current=page],.rail button[aria-current=page]:hover:enabled {
@@ -190,8 +190,9 @@
 }
 .register button.ticket:hover:enabled { background: var(--hover); }
 .register button.ticket[aria-pressed=true] { background: var(--selected); }
-.ticket:nth-child(3n) .symbol { background: var(--lilac); }
+.ticket:nth-child(3n) .symbol, .ticket:nth-child(5n) .symbol { background: var(--lilac); }
 .ticket .bill-id { display:grid; gap: 3px; }
+.ticket .bill-id strong { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ticket .ticket-total { letter-spacing: -.04em; text-align:right; max-width: 9vw; }
 .ticket .ticket-state { grid-column: 1/-1; display:flex; align-items:center; gap:7px; }
 .ticket-items { color:var(--muted); font-size:clamp(12px,.88vw,16px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -227,7 +228,7 @@
   border-radius:var(--round); font-size:clamp(17px,1.6vw,30px);
 }
 .register .grand-total strong,.register .due strong {
-  font-size:clamp(36px,4.55vw,90px); letter-spacing:-.065em; line-height:1.1; font-weight:420;
+  font-size:clamp(36px,4.55vw,90px); letter-spacing:-.05em; line-height:1.1; font-weight:395;
 }
 .bill-actions { display:flex; gap:.83vw; }
 .bill-actions button { flex:1; padding:8px 4px; background:var(--tile); border:var(--rim); border-radius: var(--round);
@@ -262,9 +263,10 @@
 }
 @media(max-width:1300px) {
   .pos-header { gap: 8px; padding-inline:12px; }
+  .rail button { white-space:nowrap; }
   .rail button { padding:6px .8vw; gap:.55vw; }
   .tools { gap:0; }
-  .register .rail:has(button:nth-child(5)) button:last-child { font-size:0; gap:0; }
+  .register .rail:has(button:nth-child(5)) button:last-child { font-size:0; gap:0; min-width:40px; }
   .register .rail:has(button:nth-child(5)) button:last-child svg { width:21px; height:21px; }
   .ticket .symbol { width:34px; height:34px; }
   .bill-title .add-items { width:40px; height:40px; padding:0; }
@@ -299,6 +301,7 @@
   .rail { grid-row:2; grid-column:1/-1; gap:2px; }
   .rail button { flex:1; gap:6px; font-size:15px; }
   .rail::before,.rail::after { display:none; }
+  .brand { max-width:none; }
   .brand strong { font-size:20px; }
 }
 @media(max-width:660px) {
@@ -314,6 +317,7 @@
   .tools .operator span { display:none; }
   .register .tools button { min-width:36px; width:36px; }
   .operator b { width:36px; height:36px; }
+  .register .rail { white-space:normal; }
   .register .rail button { min-width:0; flex:1; flex-direction:column; gap:3px; padding:5px 0; font-size:12px; border-radius:17px; }
   .register .rail button svg { width:20px; height:20px; }
   .register .rail:has(button:nth-child(5)) button:last-child { font-size:12px; gap:3px; }
