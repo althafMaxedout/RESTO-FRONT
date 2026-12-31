@@ -2,6 +2,16 @@ import { useEffect, useState } from "react";
 import { allPages } from "./Catalog.jsx";
 import { Field } from "./ui.jsx";
 
+const cashierPermissions = [
+  ["can_view_tables", "Show Tables & seats", true],
+  ["can_add_products", "Add and edit menu products", false],
+  ["can_collect", "Record payments", true],
+  ["can_cancel", "Cancel rounds", true],
+  ["can_transfer", "Transfer an open bill to another seat (requires Tables & seats)", false],
+  ["can_reprint", "Reprint receipts", true],
+  ["can_view_totals", "View personal daily totals and restaurant payment log", true],
+];
+
 export function cashierEditor(cashier) {
   return {
     title: cashier ? "Edit cashier" : "Add cashier",
@@ -13,12 +23,9 @@ export function cashierEditor(cashier) {
       <Field label="First name" name="first_name" maxLength={150} defaultValue={cashier?.first_name} />
       <Field label="Last name" name="last_name" maxLength={150} defaultValue={cashier?.last_name} />
       <fieldset className="wide"><legend>Point of sale permissions</legend>
-        {[
-          ["can_collect", "Record payments"], ["can_cancel", "Cancel rounds"],
-          ["can_transfer", "Transfer an open bill to another seat"],
-          ["can_reprint", "Reprint receipts"], ["can_view_totals", "View personal daily totals and restaurant payment log"],
-        ].map(([key, label]) => <Field key={key} label={label} name={key} type="checkbox"
-          defaultChecked={cashier?.[key] ?? key !== "can_transfer"} />)}
+        {cashierPermissions.map(([key, label, enabled]) => <Field key={key} label={label} name={key}
+          type="checkbox" defaultChecked={cashier?.[key] ?? enabled} />)}
+        <small>Live orders always show the table and seat for each bill. Turning off Tables &amp; seats hides occupancy and prevents transfers.</small>
       </fieldset>
       <Field label="Allow this cashier to sign in" name="is_active" type="checkbox" defaultChecked={cashier?.is_active ?? true} />
     </>,
@@ -31,8 +38,7 @@ export function cashierEditor(cashier) {
         first_name: form.get("first_name"),
         last_name: form.get("last_name"),
         is_active: form.has("is_active"),
-        ...Object.fromEntries(["can_collect", "can_cancel", "can_transfer", "can_view_totals", "can_reprint"]
-          .map(key => [key, form.has(key)])),
+        ...Object.fromEntries(cashierPermissions.map(([key]) => [key, form.has(key)])),
       };
       const password = form.get("password");
       if (password) data.password = password;

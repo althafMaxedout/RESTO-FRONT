@@ -12,7 +12,7 @@ export const dateTime = (value, zone) => new Date(value).toLocaleString(undefine
   timeZone: zone, dateStyle: "medium", timeStyle: "short",
 });
 export const amountLabel = o => o.status === "paid" ? "Paid" : o.status === "cancelled" ? "Cancelled" :
-  o.payment_status === "partial" ? "Part paid" : payable(o) ? "Payable" : submitted(o) ? "New" : "In service";
+  submitted(o) ? "New" : o.payment_status === "partial" ? "Part paid" : payable(o) ? "Payable" : "In service";
 
 async function all(path, signal) {
   const rows = new Map();
@@ -46,7 +46,7 @@ export function useRegister(sound) {
   const [revision, bump] = useState(0);
   const refresh = () => bump(n => n + 1);
   useEffect(() => {
-    let timer, lastLoad = 0;
+    let timer, lastLoad = 0, lastPermissions = "";
     const controller = new AbortController();
     const read = async () => {
       try {
@@ -60,11 +60,16 @@ export function useRegister(sound) {
           after = page.next_after;
           if (!page.has_more) break;
         }
-        if (after !== cursor.current || Date.now() - lastLoad >= 20000) {
-          const [orders, tables] = await Promise.all([all("orders/?status=open&page=", signal), all("tables/?page=", signal)]);
+        const permissions = JSON.stringify(register.permissions);
+        if (permissions !== lastPermissions || after !== cursor.current || Date.now() - lastLoad >= 20000) {
+          const [orders, tables] = await Promise.all([
+            all("orders/?status=open&page=", signal),
+            register.permissions.view_tables ? all("tables/?page=", signal) : [],
+          ]);
           if (signal.aborted) return;
           set({ ...register, orders, tables, version: Date.now() });
           lastLoad = Date.now();
+          lastPermissions = permissions;
         }
         if (signal.aborted) return;
         cursor.current = after;

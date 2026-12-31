@@ -1,11 +1,35 @@
 import { useState, useEffect } from "react";
-import { Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, Banknote, CreditCard, QrCode } from "lucide-react";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
 import { client, dateTime, seatLabel } from "./register.js";
 import { Details, PaymentTrail, Status } from "./Workspace.jsx";
 
-export function History({ data, actions, payments }) {
+import { minor, decimal } from "./money.js";
+
+/** @type {Array<[import("lucide-react").LucideIcon, string, string]>} */
+const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card","Card"]];
+
+export function History({ data, actions }) {
+  const money = useMoney();
+  const [payments, showPayments] = useState(false);
+  const { totals } = data;
+  return <>
+    {totals && <section className="box day-summary" aria-label="My collections today">
+      <div><small>My collections today</small><strong>{money(decimal(Object.values(totals).reduce((s,n) => s + minor(n), 0)))}</strong></div>
+      {methods.map(([Icon,key,label]) => <div key={key}>
+        <small><Icon size={15}/> {label}</small><strong>{money(totals[key])}</strong>
+      </div>)}
+    </section>}
+    <div className="segments history-mode" role="group" aria-label="History view">
+      <button aria-pressed={!payments} onClick={() => showPayments(false)}>Bills</button>
+      <button aria-pressed={payments} onClick={() => showPayments(true)}>Payment details</button>
+    </div>
+    <Ledger key={payments ? "payments" : "bills"} data={data} actions={actions} payments={payments}/>
+  </>;
+}
+
+function Ledger({ data, actions, payments }) {
   const money = useMoney();
   const [query, search] = useState(payments ? "" : "status=paid");
   const [page, jump] = useState(1);
@@ -45,14 +69,14 @@ export function History({ data, actions, payments }) {
     {error && <p className="alert" role="alert">{error}</p>}
     <section className="box ledger">
       <div className="pair"><h2>{payments ? "Payment allocations" : "Closed bills"}</h2><small>{loading ? "Updating…" : rows?.count + " records"}</small></div>
-      {payments && <p>One transaction may cover several bills. Each row shows the amount applied to one bill.</p>}
-      {rows?.results.map(row => <button className="ledger-row" key={row.id} onClick={() => open(payments ? row.order : row.id)}>
+      {payments && <p>{!data.permissions.view_totals && "Showing your payments only. "}Each row shows one payment method applied to a bill. Split payments can appear on multiple rows.</p>}
+      {!error && rows?.results.map(row => <button className="ledger-row" key={row.id} onClick={() => open(payments ? row.order : row.id)}>
         {payments ? <><b>Bill #{row.order}</b><PaymentTrail payments={[row]} zone={data.restaurant.time_zone}/></> :
           <><div><b>Bill #{row.id} · {seatLabel(row)}</b><small>{dateTime(row.closed_at,data.restaurant.time_zone)}</small></div>
           <Status order={row}/><b>{money(row.paid_amount ?? row.total)}</b></>}
         <ChevronRight size={17}/>
       </button>)}
-      {rows?.results.length === 0 && <p className="empty-pos">No matching records.</p>}
+      {!error && rows?.results.length === 0 && <p className="empty-pos">No matching records.</p>}
       {rows && <div className="pair"><button disabled={loading || !rows.previous} onClick={() => jump(page-1)}><ChevronLeft size={16}/>Previous</button> Page {page}
         <button disabled={loading || !rows.next} onClick={() => jump(page+1)}>Next<ChevronRight size={16}/></button></div>}
     </section>

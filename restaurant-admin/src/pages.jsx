@@ -31,11 +31,13 @@ function Cashiers({ data, edit, ...pagination }) {
       <strong>{cashier.username}{cashier.email && <span className="subtext">{cashier.email}</span>}</strong>,
       fullName(cashier) || "—",
       <Pill state={cashier.is_active ? "good" : ""}>{cashier.is_active ? "Active" : "Disabled"}</Pill>,
+      <span>Tables &amp; seats {cashier.can_view_tables ? "on" : "off"}
+        <span className="subtext">Menu changes {cashier.can_add_products ? "on" : "off"}</span></span>,
       <Button className="secondary small" onClick={() => edit(cashierEditor(cashier))}>Edit</Button>,
     ],
   }));
   return (
-    <ListPanel data={data} rows={rows} headers={["Username", "Name", "Access", "Actions"]} noun="cashier" {...pagination}>
+    <ListPanel data={data} rows={rows} headers={["Username", "Name", "Access", "Cashier tools", "Actions"]} noun="cashier" {...pagination}>
       <Empty title="No cashier accounts">Create an account for a member of staff.</Empty>
     </ListPanel>
   );

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Armchair, Bell, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, CreditCard, Download, Fullscreen,
-  History as HistoryIcon, LayoutDashboard, LockKeyhole, LogOut, Menu, MonitorCog, ReceiptText, RefreshCw, Utensils, Wifi, X } from "lucide-react";
+import { Armchair, Bell, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, Download, Fullscreen,
+  History as HistoryIcon, LockKeyhole, LogOut, Menu, MonitorCog, PackagePlus, RefreshCw, Utensils, Wifi, X } from "lucide-react";
 import { StaffGate, Modal } from "../../shared/StaffGate.jsx";
 import { CurrencyProvider } from "../../shared/Currency.jsx";
 import { client, useActions, useRegister, dateTime, seatLabel } from "./register.js";
-import { Dashboard, Tables } from "./Operations.jsx";
-import { Billing } from "./Workspace.jsx";
+import { Tables } from "./Operations.jsx";
+import { LiveOrders } from "./Workspace.jsx";
+import Products from "./Products.jsx";
 import { History } from "./History.jsx";
 import Receipt from "./Receipt.jsx";
 import { useInstall } from "./install.js";
@@ -14,12 +15,13 @@ import "@fontsource-variable/geist";
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
 /** @type {Array<[string, import("lucide-react").LucideIcon]>} */
 const links = [
-  ["Dashboard",LayoutDashboard], ["Tables & seats",Armchair], ["Live orders",Utensils],
-  ["Billing",ReceiptText], ["Payments",CreditCard], ["Bill history",HistoryIcon], ["Device settings",MonitorCog],
+  ["Live orders",Utensils], ["Tables & seats",Armchair], ["Add products",PackagePlus],
+  ["History",HistoryIcon], ["Device settings",MonitorCog],
 ];
 
 function Register({ user, signOut }) {
-  const [page, setPage] = useState("Dashboard");
+  const [requested, setPage] = useState("Live orders");
+  const [queueKey, resetQueue] = useState(0);
   const [selected, select] = useState(null);
   const [collapsed, shrink] = useState(false);
   const [mobile, drawer] = useState(false);
@@ -33,8 +35,17 @@ function Register({ user, signOut }) {
   const install = useInstall();
   const shop = data?.restaurant || user.restaurant;
   const name = [user.first_name,user.last_name].filter(Boolean).join(" ") || user.username;
-  const billing = page === "Billing" || page === "Live orders";
+  const tables = data?.permissions.view_tables;
+  const products = data?.permissions.add_products;
+  const visible = links.filter(([label]) =>
+    (label !== "Tables & seats" || tables) && (label !== "Add products" || products));
+  const page = visible.some(([label]) => label === requested) ? requested : "Live orders";
+  useEffect(() => {
+    if (page !== requested) { setPage(page); select(null); }
+  }, [requested,page]);
   function go(next, id = null) {
+    if (!visible.some(([label]) => label === next)) return;
+    if (next === "Live orders" && id != null) resetQueue(n => n+1);
     setPage(next); select(id); drawer(false); toggle(false);
     if (!actions.notice?.error) actions.announce(null);
   }
@@ -50,7 +61,7 @@ function Register({ user, signOut }) {
     function keyboard(e) {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") drawer(false);
-      const link = { F2: "Tables & seats", F4: "Live orders", F8: "Billing" }[e.key];
+      const link = { F2: tables && "Tables & seats", F4: "Live orders", F8: "Live orders" }[e.key];
       if (link) { e.preventDefault(); go(link); }
     }
     window.addEventListener("keydown",keyboard);
@@ -61,9 +72,9 @@ function Register({ user, signOut }) {
     <aside className="rail">
       <div className="brand">{shop.appearance?.logo ? <img src={"/api/images/" + shop.appearance.logo + "/"} alt=""/> :
         <span><Utensils size={21}/></span>}<div><strong>{shop.name}</strong><small>Point of sale</small></div></div>
-      <nav>{links.map(([label,Icon],index) => <button title={label} key={label} aria-label={label}
+      <nav>{visible.map(([label,Icon]) => <button title={label} key={label} aria-label={label}
         aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
-        <Icon size={19}/><span>{label}</span>{index === 2 && sync.notifications.length > 0 && <i>{sync.notifications.length}</i>}
+        <Icon size={19}/><span>{label}</span>{label === "Live orders" && sync.notifications.length > 0 && <i>{sync.notifications.length}</i>}
       </button>)}</nav>
       <button className="collapse" onClick={() => shrink(!collapsed)} aria-label="Toggle sidebar">
         {collapsed ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}<span>Collapse sidebar</span></button>
@@ -99,10 +110,10 @@ function Register({ user, signOut }) {
           if (confirm("Check again and prevent this request from posting if it has not arrived? Recorded payments remain intact.")) actions.reconcile(id,true);
         }}>Stop if missing</button>
       </div>)}
-      <main className={billing ? "pos-content fixed" : "pos-content"} key={page}>
+      <main className={page === "Live orders" ? "pos-content fixed" : "pos-content"} key={page}>
         {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
-          billing ? <Billing data={data} selected={selected} select={select} actions={actions} live={page === "Live orders"}/> :
-          page === "Dashboard" ? <Dashboard data={data} go={go} actions={actions}/> :
+          page === "Live orders" ? <LiveOrders key={queueKey} data={data} selected={selected} select={select} actions={actions}/> :
+          page === "Add products" ? <Products actions={actions} shop={shop}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
           page === "Device settings" ? <section className="box preferences">
             <h2>Register preferences</h2>
@@ -111,18 +122,18 @@ function Register({ user, signOut }) {
             <label className="check"><input type="checkbox" checked={sound} onChange={e => {
               audio(e.target.checked); localStorage.setItem("pos:sound",e.target.checked ? "yes" : "no");
             }}/>Sound for new order notifications</label>
-            <p>F2 · Tables & seats　 F4 · Live orders　 F8 · Billing</p>
+            <p>{tables && "F2 · Tables & seats　"}F4 / F8 · Live orders and billing</p>
             <h2>Cashier app</h2>
             {install.prompt ? <button onClick={install.open}><Download size={16}/> Install cashier app</button> :
               <p>{install.standalone ? "Running as an installed app." : "Open this site over HTTPS or localhost. Choose Install app in your browser when available."}</p>}
             {install.update && <button disabled={actions.busy} onClick={install.apply}>Reload to update</button>}
             <p>Printing uses the browser print dialog. Match the paper width there or choose Save as PDF.</p>
-          </section> : <History payments={page === "Payments"} actions={actions} data={data}/>}
+          </section> : <History actions={actions} data={data}/>}
       </main>
     </div>
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
       {!sync.notifications.length ? <p>No new notifications since opening this register.</p> : <>
-        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Billing",e.order_id)}>
+        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Live orders",e.order_id)}>
           {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
         <button onClick={sync.clear}>Mark all read</button></>}
     </Modal>}
