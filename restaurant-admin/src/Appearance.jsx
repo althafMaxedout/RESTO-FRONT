@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ImagePlus, LayoutGrid, List, RotateCcw, Smartphone, Upload } from "lucide-react";
-import MenuBanner from "../../shared/MenuBanner.jsx";
 import { MenuBrand, MenuDish, MenuSurface } from "../../shared/MenuLook.jsx";
 import { fonts, imagePath, themes } from "../../shared/menu-theme.js";
 import { api, errorMessage } from "./api.js";
@@ -8,12 +7,15 @@ import { Button } from "./ui.jsx";
 import "./appearance.css";
 
 function Preview({ name, appearance, logo, products }) {
+  const title = appearance.title.trim();
+  const labels = ["menu", name, ...products.map(product => product.category)];
+  const showTitle = title && !labels.some(label => label?.trim().toLowerCase() === title.toLowerCase());
   return <section className="appearance-preview" id="appearance-preview" aria-label="Customer preview">
     <div className="preview-label"><Smartphone size={17} /><h2>Live preview</h2><span>Customer menu</span></div>
     <MenuSurface className="preview-screen" appearance={appearance}>
       <div className="preview-brand"><MenuBrand name={name} logo={logo} /></div>
       <div className="preview-list">
-        <MenuBanner heading="h2" title={appearance.title.trim() || "Menu"} />
+        {showTitle && <p className="preview-title">{title}</p>}
         {products.length ? <div className="live-products">
           {products.map(product => <MenuDish key={product.id} product={product}>
             {!product.orderable ? <strong>Sold out</strong> :

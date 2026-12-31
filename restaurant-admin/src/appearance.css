@@ -62,7 +62,7 @@
 .preview-brand .menu-brand { font-size: 23px; }
 .preview-brand img { width: 38px; height: 38px; }
 .preview-list { padding: 4px 16px 20px; }
-.preview-list .menu-banner { margin-bottom: 18px; }
+.preview-list .preview-title { font-family: var(--heading); font-size: 16px; color: var(--primary); font-weight: 620; margin: 0 0 14px; }
 .preview-caption { margin: 15px 3px 0; }
 @media(max-width: 1090px) and (min-width: 961px), (max-width: 760px) {
   .appearance-grid { grid-template-columns: minmax(0, 1fr); max-width: 680px; margin-inline: auto; gap: 26px; }
