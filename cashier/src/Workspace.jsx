@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Printer, Search, ArrowRightLeft, ChevronLeft, Clock3 } from "lucide-react";
+import { Plus, Printer, Search, ArrowRightLeft, ChevronLeft, Clock3 } from "lucide-react";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
 import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
 import CollectionForm from "./CollectionForm.jsx";
+import BillItems from "./BillItems.jsx";
 
 const steps = {
   submitted: ["accepted", "Accept"],
@@ -75,14 +76,17 @@ export function PaymentTrail({ payments, zone }) {
 
 export function Details({ order, data, actions }) {
   const [transfer, show] = useState(false);
+  const [adding, add] = useState(false);
   const format = useMoney();
   const { restaurant, permissions } = data;
+  const canAdd = order.status === "open" && permissions.add_items;
   const canPrint = order.status !== "cancelled" && (permissions.reprint || !order.events.some(e => e.action === "receipt"));
   return <>
     <div className="bill-title">
       <div className="pair"><h2>{seatLabel(order)}</h2><Status order={order} /></div>
       <small>Bill #{order.id} · {dateTime(order.opened_at, restaurant.time_zone)} {order.waiter && " · " + order.waiter}</small>
       <div className="row">
+        {canAdd && <button disabled={actions.busy || !!actions.pending.length} onClick={() => add(true)}><Plus size={16}/>Add items</button>}
         {canPrint && <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={16}/>{order.status === "paid" ? "Receipt" : "Print bill"}</button>}
         {order.status === "open" && permissions.view_tables && permissions.transfer &&
           <button disabled={actions.busy} onClick={() => show(true)}><ArrowRightLeft size={16}/>Transfer</button>}
@@ -94,6 +98,7 @@ export function Details({ order, data, actions }) {
       <div className="pair"><strong>Bill total</strong><strong>{format(order.total)}</strong></div>
       <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
     </div>
+    {adding && canAdd && <BillItems order={order} data={data} actions={actions} close={()=>add(false)}/>}
     {transfer && permissions.view_tables && permissions.transfer && <Transfer order={order} actions={actions} tables={data.tables} close={() => show(false)} />}
   </>;
 }

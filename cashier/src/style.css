@@ -202,3 +202,12 @@
   .paper { box-shadow:none; border:0; margin:0; padding:3mm }
   .paper>div { break-inside:avoid }
 }
+
+.bill-menu { display:grid; gap:6px; max-height:36dvh; overflow:auto }
+.bill-menu button { justify-content:space-between; text-align:left; padding:10px }
+.bill-menu button span:first-child,.cart-line>span { flex:1; overflow-wrap:anywhere }
+.item-options { display:grid; gap:14px }
+.item-options fieldset { border:1px solid var(--border); border-radius:10px; min-width:0; padding:10px }
+.item-options input.extra-qty[type=number] { width:78px; padding:6px }
+.item-options legend { font-weight:600; color:var(--muted); font-size:13px }
+.cart-line button { min-height:36px; padding:6px 10px }

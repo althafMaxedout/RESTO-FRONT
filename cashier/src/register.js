@@ -133,6 +133,11 @@ export function useActions(user, sync) {
     await client.request(path, { method, payload, signal: AbortSignal.timeout(15000) });
     announce({ message: "Order updated." });
   });
+  function itemsAdded(id) {
+    freeze(sync.snapshot.version);
+    announce({message:"Items added to bill #" + id + "."});
+    sync.refresh();
+  }
   const collect = data => act(async () => {
     if (readIds().length) throw new Error("Check the previous transaction first.");
     const id = newRequestId();
@@ -153,5 +158,5 @@ export function useActions(user, sync) {
       ? { message: "Confirmed transaction #" + result.id + ".", bill: result.payments[0]?.order }
       : { message: "Request stopped. Check the drawer or external provider before recording another payment." });
   });
-  return { busy: busy || Boolean(sync.error) || settlingVersion === sync.snapshot?.version, notice, announce, change, collect, pending, reconcile, print, receipt, preview };
+  return { busy: busy || Boolean(sync.error) || settlingVersion === sync.snapshot?.version, notice, announce, change, itemsAdded, collect, pending, reconcile, print, receipt, preview };
 }

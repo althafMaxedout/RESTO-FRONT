@@ -9,7 +9,7 @@ const dist = resolve("dist");
 // loopback origin. Requests are intercepted, including the service worker script.
 const context = await chromium.launchPersistentContext("", { channel: "chrome", headless: true, serviceWorkers:"allow" });
 const shop = { id: 4, name: "Market Café", time_zone: "Asia/Kolkata", currency: "INR", payment_methods: ["cash","upi","card"],
-  cash: true, upi: true, card: true, split_payments: true, partial_payments: true };
+  max_quantity: 99, cash: true, upi: true, card: true, split_payments: true, partial_payments: true };
 const user = { id: 1, role: "cashier", username: "Test operator" };
 const now = new Date().toISOString();
 const tables = [1,2,3].map(number => ({ number, id: number, capacity: 2, state: "available", active: true, floor: "Terrace",
@@ -21,6 +21,8 @@ const orders = tables.map(({ number }) => ({ id:number, table:number, service_ta
     items:[{ id:1, name:"Coffee", quantity:1, unit_price:"125.00", line_total:"125.00", addons:[], settled_quantity:0 }] }] }));
 const errors = [];
 let sends = 0;
+let tablesEnabled = true, menuEnabled = false, itemsEnabled = false;
+let tableReads = 0, added = 0;
 await context.route("**/*", async route => {
   const request = route.request();
   const url = new URL(request.url());
@@ -34,9 +36,21 @@ await context.route("**/*", async route => {
   const json = body => route.fulfill({json: body});
   const list = results => json({count:results.length,next:null,previous:null,results});
   if (path === "/api/me/") return json({user,restaurant:shop});
-  if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:true},
+  if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:tablesEnabled,
+    view_tables:tablesEnabled,add_products:menuEnabled,add_items:itemsEnabled},
     totals:{ cash:"0.00",upi:"0.00",card:"0.00" },after:0});
-  if (path === "/api/tables/") return list(tables);
+  if (path === "/api/tables/") {tableReads++; return list(tables);}
+  if (path === "/api/products/") return list([]);
+  if (path === "/api/payments/") return list([]);
+  if (path === "/api/orders/3/items/") {
+    if(request.method()==="GET") return json([{id:1,name:"Tea",category:"Hot",price:"15.00",variants:[],groups:[]}]);
+    const payload=request.postDataJSON();
+    assert.equal(payload.last_round,3);
+    assert.equal(payload.items[0].expected_price,"15.00");
+    assert.equal(payload.items[0].quantity,2);
+    added++;
+    return route.fulfill({status:204});
+  }
   if (path === "/api/orders/") return list(orders);
   if (path === "/api/orders/1/receipt/") return json({bill:orders[0],details:{...shop, zone:shop.time_zone, cashier:user.username}, issued:now});
   if (path === "/api/collections/") {
@@ -57,7 +71,9 @@ try {
     await page.setViewportSize({width,height});
     await page.addInitScript(()=>sessionStorage.setItem("restaurant-cashier-token","offline-fixture"));
     await page.goto("http://localhost:5175/");
-    await page.locator(".dashboard").waitFor();
+    await page.locator(".workspace-pos .ticket").first().waitFor();
+    assert.match(await page.locator(".ticket").first().innerText(),/Table 3/);
+    assert.equal(await page.locator(".rail button[aria-label=Billing],.rail button[aria-label=Payments]").count(),0);
     if (process.env.POS_CAPTURE && width === 1366) await page.screenshot({path:join(process.env.POS_CAPTURE,"dashboard.png")});
     if (width === 1366) {
       const registered = await page.evaluate(async () => {
@@ -78,6 +94,37 @@ try {
     }
     const fit = async () => assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll(".pos-content,.box,.checkout-body,.register,.desk,.pos-header")].filter(x=>x.clientWidth && x.scrollWidth>x.clientWidth+2).map(x=>x.className)),[]);
     await fit();
+    if (width===1366) {
+      const click = name => page.getByRole("button",{name,exact:true}).first().click();
+      assert.equal(await page.locator(".rail button[aria-label='Add products']").count(),0);
+      const reads = tableReads;
+      tablesEnabled=false; itemsEnabled=true;
+      await click("Refresh");
+      await page.locator("button[aria-label='Tables & seats']").waitFor({state:"detached"});
+      await page.keyboard.press("F2");
+      await click("Add items");
+      await page.locator(".bill-menu button").first().click();
+      await click("Increase quantity");
+      await page.getByText(/Add to round/).click();
+      await page.getByText(/Confirm round/).click();
+      await page.getByText(/Items added to bill/).waitFor();
+      assert.equal(added,1);
+      assert.equal(tableReads,reads);
+      menuEnabled=true; itemsEnabled=false;
+      await click("Refresh");
+      await click("Add products");
+      await click("Add product");
+      await page.getByLabel("Product name").waitFor();
+      await click("Close");
+      await click("History");
+      await click("Payment details");
+      await page.getByText("Payment allocations",{exact:true}).waitFor();
+      await click("Bills");
+      await page.getByText("Closed bills",{exact:true}).waitFor();
+      tablesEnabled=true; menuEnabled=false;
+      await click("Refresh");
+      await page.locator("button[aria-label='Tables & seats']").waitFor();
+    }
     await page.keyboard.press("F2");
     await page.locator(".table-face").first().click();
     await page.locator(".seat-summary button").first().click();
