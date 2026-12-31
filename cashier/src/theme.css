@@ -1,0 +1,61 @@
+.pos-header .heading { min-width: 0; }
+.pos-header .heading small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+@media (max-width: 620px) {
+  .pos-header .row { gap: 0; }
+  .pos-header .row button, :root .pos-header button.staff-theme { width: 35px; }
+}
+@media (max-width: 380px) {
+  .pos-header .heading h1 { font-size: 1rem; overflow-wrap: anywhere; }
+  .pos-header .connection { padding-inline: 4px; }
+}
+
+@media screen {
+  :root[data-theme="dark"] .cashier {
+    --accent: #72e2b9;
+    --accent-hover: #066447;
+    --tint: var(--night-success-bg);
+    --nav: #0a1220;
+    --muted: var(--night-muted);
+    --border: var(--night-line);
+    --ink: var(--night-text);
+    --surface: var(--night-panel);
+    background: var(--night-bg);
+
+    .staff-access { background: radial-gradient(ellipse at 5% 0%, #123a32, transparent 60%), var(--night-bg); }
+    .staff-login, .pos-header, .box, .bill-title, .collect-footer, dialog, .panel { background: var(--surface); }
+    input:not([type=checkbox],[type=radio]), select, textarea {
+      background: var(--night-field);
+      border-color: var(--night-outline);
+      color: var(--ink);
+    }
+    button:where(:not(.rail button, .pos-header button, .staff-theme, .shade, .text-action, .segments button, .clear-input)) {
+      background: var(--night-raised);
+    }
+    button:hover:enabled:where(:not(.rail button, .shade, .staff-theme)) { background: #2b3c55; }
+    button.primary, .staff-brand strong { background: #047857; border-color: #047857; color: white; }
+    button.primary:hover:enabled { background: var(--accent-hover); }
+    button.danger { color: var(--night-error); }
+    .segments { background: var(--night-field); }
+    .quick button, .ticket[aria-pressed=true], button[aria-pressed=true]:not(.ticket) {
+      background: var(--tint);
+      color: var(--accent);
+      border-color: #2d8c70;
+    }
+    .ticket[aria-pressed=true] { color: var(--ink); }
+    .tag, .count { background: var(--night-raised); color: var(--muted); }
+    .operator>b, .connection, .message, .green { color: var(--night-success); background: var(--night-success-bg); }
+    .connection.lost, .alert, .error-message { color: var(--night-error); background: var(--night-error-bg); }
+    .amber, .note { color: var(--night-warning); background: var(--night-warning-bg); }
+    .blue { color: #94ceff; background: #173859; }
+    .violet { color: #d2c1ff; background: #372e55; }
+
+    /* Keep the receipt preview and payment code on white, matching printed output. */
+    .paper, .upi-code {
+      color-scheme: light;
+      --muted: #405165;
+      --ink: #151c24;
+      --accent: #047857;
+      background: white;
+    }
+  }
+}

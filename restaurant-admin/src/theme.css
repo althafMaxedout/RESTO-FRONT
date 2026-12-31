@@ -1,0 +1,59 @@
+/* The customer preview supplies its own palette. Print keeps the light defaults. */
+@media screen {
+  :root[data-theme="dark"] {
+    --text: var(--night-text);
+    --muted: var(--night-muted);
+    --line: var(--night-line);
+    --paper: var(--night-panel);
+    --accent: #bda7ff;
+    --accent-dark: #d2c1ff;
+    --soft: #372e55;
+    --green: var(--night-success);
+    --red: var(--night-error);
+
+    body, .workspace { background: var(--night-bg); color: var(--text); }
+    .signin { background: radial-gradient(ellipse at 10% 0%, #30264c, transparent 60%), var(--night-bg); }
+    .sidebar { background: #19172e; }
+    .topbar, .mobile-tabs, .search-trigger kbd, dialog, .dialog-heading, .dialog-actions,
+    .order-round, .donut div { background: var(--paper); }
+    .search-trigger, .logo-box, th, .order-labels, .order-row:hover, .skeleton, .track, .seat,
+    .shortcuts a:hover, .shortcuts button:hover { background: var(--night-raised); }
+    .donut { background-color: var(--night-raised); }
+    .search-trigger, .search-trigger kbd, .grid-lines div { border-color: var(--line); }
+    .logo-box, .style-options button:not([aria-pressed=true]), .stat:hover, .search-trigger:hover {
+      border-color: var(--night-outline);
+    }
+    .mobile-tabs a, .mobile-tabs button, .menu-template p, .stat-top, .stat-link, .stat strong span,
+    .legend li, .payment-panel .section-heading svg { color: var(--muted); }
+    .mobile-tabs [aria-current=page] { color: var(--accent-dark); }
+    input:not([type=checkbox],[type=radio],[type=color]), select, textarea {
+      background: var(--night-field);
+      color: var(--text);
+      border-color: var(--night-outline);
+    }
+    .primary { background: #7346d1; color: white; }
+    .primary:hover:not(:disabled) { background: #8057dd; }
+    .bar, .track div { background: #9a78f2; }
+    .bars button:hover .bar, .bars button[aria-pressed=true] .bar { background: var(--accent-dark); }
+
+    .pill { color: var(--muted); background: var(--night-raised); }
+    .avatar, .seat:hover, .seat-grid a, .pill.accepted, .violet .stat-icon {
+      color: var(--accent-dark); background: var(--soft);
+    }
+    .pill.good, .notice.success, .pill.served, .mint .stat-icon {
+      color: var(--green); background: var(--night-success-bg);
+    }
+    .pill.warn, .pill.preparing, .seat.occupied, .order-note {
+      color: var(--night-warning); background: var(--night-warning-bg);
+    }
+    .seat.occupied { border-color: #785632; }
+    .seat.occupied span { color: var(--night-warning); }
+    .coral .stat-icon, .pill.submitted { color: #ffb498; background: #4a2a26; }
+    .blue .stat-icon, .pill.ready { color: #94ceff; background: #173859; }
+    .notice.error, .button.danger { color: var(--red); background: var(--night-error-bg); border-color: #764051; }
+    .button.danger:hover { background: #5f293e; }
+    .button.danger.solid { color: white; background: #b12c48; border-color: #b12c48; }
+    .preview-screen, .qr-preview { color-scheme: light; }
+    .qr-preview { background: white; }
+  }
+}

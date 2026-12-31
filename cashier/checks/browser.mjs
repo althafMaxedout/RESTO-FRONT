@@ -72,6 +72,14 @@ try {
     await page.addInitScript(()=>sessionStorage.setItem("restaurant-cashier-token","offline-fixture"));
     await page.goto("http://localhost:5175/");
     await page.locator(".workspace-pos .ticket").first().waitFor();
+    if (width === 390) {
+      await page.getByRole("button", {name: "Use dark theme"}).click();
+      await page.reload();
+      await page.locator(".workspace-pos .ticket").first().waitFor();
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      await page.getByRole("button", {name: "Use light theme"}).click();
+      assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+    }
     assert.match(await page.locator(".ticket").first().innerText(),/Table 3/);
     assert.equal(await page.locator(".rail button[aria-label=Billing],.rail button[aria-label=Payments]").count(),0);
     if (process.env.POS_CAPTURE && width === 1366) await page.screenshot({path:join(process.env.POS_CAPTURE,"dashboard.png")});

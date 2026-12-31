@@ -115,9 +115,9 @@ export function Navigation({ route, restaurant, user, logout, signingOut, edit, 
         <button className="search-trigger" onClick={() => setOverlay("search")} aria-label="Search pages and actions">
           <Search size={18} /><span>Search pages and actions</span><kbd>Ctrl K</kbd>
         </button>
-        <a className="ordering" href="#settings">
+        <a className="ordering" href="#settings" aria-label={restaurant.open_now ? "Ordering open" : "Ordering paused"}>
           <Pill state={restaurant.open_now ? "good" : "warn"}>
-            {restaurant.open_now ? "Ordering open" : "Ordering paused"}
+            <span><span className="ordering-prefix">Ordering </span>{restaurant.open_now ? "open" : "paused"}</span>
           </Pill>
         </a>
         <ThemeToggle />
