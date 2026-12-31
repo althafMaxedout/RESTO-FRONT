@@ -96,7 +96,7 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
       const current = await resolveSeat(location.code);
       if (current.seats) {
         setMenu(null);
-        throw new Error("Scan your seat QR again.");
+        throw new Error("Scan your table QR again.");
       }
       onRefreshLocation(current);
       if ((activeBill ? current.additional : current.accepting) === false) {
@@ -216,7 +216,7 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
             {!accepting ? <p>Check again later or speak with the restaurant.</p> : location.requiresLocation &&
               <p>Share your location to see this menu and order from inside the restaurant.</p>}
             {!accepting ? retry : <button className="checkout" onClick={loadMenu}>{error ? "Try again" : "Load menu"}</button>}
-            <button className="text-action" onClick={onScan}><Icon name="scan" />Scan seat QR</button>
+            <button className="text-action" onClick={onScan}><Icon name="scan" />Scan table QR</button>
           </EmptyState>)}
         {menu && <section hidden={tab !== "menu"} aria-label="Menu items">
           <MenuList items={items} key={visit.id} location={location} scrollArea={scrollArea} cart={cart} note={visit.note}

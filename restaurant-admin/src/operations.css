@@ -90,3 +90,24 @@ dialog:has(.catalog-form) { margin:0 0 0 auto; height:100dvh; max-height:100dvh;
   .print-codes figure { display:inline-block; text-align:center; width:45%; margin:8px; break-inside:avoid; }
   .print-codes img { display:block; width:100%; }
 }
+
+/* Dining locations and destructive actions */
+.locations { margin-bottom: 16px; }
+.locations summary { padding: 15px 18px; font-weight: 700; cursor: pointer; }
+.locations summary .hint { margin-left: 8px; font-weight: 400; }
+.location-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 24px; padding: 4px 18px 16px; }
+.location-groups section { min-width: 0; }
+.location-row { padding-block: 10px; border-top: 1px solid var(--line, #e6e3ed); margin-top: 10px; }
+.table-actions { margin-top: 16px; }
+.table-actions .primary { flex: 1 0 auto; }
+.button.danger { color: #ab2635; background: #fff; border: 1px solid #efd3d9; }
+.button.danger:hover { background: #fff1f2; }
+.button.danger.solid { background: #ab2635; color: #fff; border-color: #ab2635; }
+.seat-grid a { padding: 9px; border-radius: 9px; background: #f2efff; }
+@media (max-width: 560px) {
+  .locations summary .hint { display: none; }
+  .location-row > .inline { flex-wrap: wrap; }
+}
+
+.option-list fieldset[hidden] { display: none; }
+.option-list .variant-actions { margin-block: 6px 12px; justify-content: flex-end; }

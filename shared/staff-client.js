@@ -18,6 +18,10 @@ export function createClient(storageKey) {
     else sessionStorage.removeItem(storageKey);
   }
 
+  /**
+   * @param {string} path
+   * @param {{method?:string,payload?:unknown,signal?:AbortSignal,authenticated?:boolean}} [options]
+   */
   async function request(path, { method = "GET", payload, signal, authenticated = true } = {}) {
     const headers = { Accept: "application/json" };
     const requestToken = authenticated && token;
@@ -40,7 +44,8 @@ export function createClient(storageKey) {
         save(null);
         listeners.forEach(listener => listener("Your session ended. Sign in again."));
       }
-      throw new Error(describe(body) || "The server returned HTTP " + response.status + ".");
+      throw Object.assign(new Error(describe(body) || "The server returned HTTP " + response.status + "."),
+        { status: response.status });
     }
     if (response.status !== 204 && !json) throw new Error("The API returned an unexpected response.");
     return body;

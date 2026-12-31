@@ -96,7 +96,7 @@ function Page({ route, restaurant, onRefresh, revision, edit, showQr, handleExpi
       <header className="page-heading">
         <div><h1>{page.title}</h1>{description && <p>{description}</p>}</div>
         <PageActions action={overview ? "Quick add" : page.action?.label} busy={busy} onRefresh={onRefresh}
-          onCreate={overview ? quickAdd : () => edit(page.action.form(restaurant))} />
+          onCreate={overview ? quickAdd : () => edit(page.action.form(restaurant, data))} />
       </header>
       {error && <p className="notice error" role="alert">
         {error} <button className="retry" onClick={onRefresh}>Retry</button>
@@ -165,10 +165,10 @@ function Workspace({ profile, updateRestaurant, signOut, handleExpired, install 
         <Page key={route} route={route} restaurant={restaurant} revision={revision}
           onRefresh={() => { setConfirmation(""); bumpRevision(value => value + 1); }}
           edit={edit} quickAdd={quickAdd} onSaved={saved}
-          showQr={(table, seat) => setModal({ table, seat })}
+          showQr={table => setModal({ table })}
           handleExpired={handleExpired} />
         {modal?.action && <EditDialog action={modal.action} close={closeModal} onSaved={saved} handleExpired={handleExpired} />}
-        {modal?.seat && <QrDialog table={modal.table} seat={modal.seat} close={closeModal} handleExpired={handleExpired} />}
+        {modal?.table && <QrDialog table={modal.table} close={closeModal} handleExpired={handleExpired} />}
       </div>}
     </Navigation>
   );

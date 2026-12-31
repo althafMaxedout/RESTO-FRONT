@@ -20,7 +20,7 @@ function readFrame(image, width, height, ctx) {
 
 export default function SeatScanner({ onChoose, installed, invalidLink, onCancel }) {
   const [scanning, setScanning] = useState(false)
-  const [notice, setNotice] = useState(invalidLink ? 'This seat link is invalid. Scan the QR at your seat.' : '')
+  const [notice, setNotice] = useState(invalidLink ? 'This table link is invalid. Scan the QR on your table.' : '')
   const expandOnScan = offerMobileFullscreen(installed)
   const video = useRef(null)
   const file = useRef(null)
@@ -28,7 +28,7 @@ export default function SeatScanner({ onChoose, installed, invalidLink, onCancel
   function accept(value) {
     const next = readMenuCode(value, window.location.origin)
     if (next) onChoose(next)
-    else setNotice('This QR doesn’t match this menu. Try the latest table or seat QR from the restaurant.')
+    else setNotice('This QR doesn’t match this menu. Try the latest table QR from the restaurant.')
   }
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function SeatScanner({ onChoose, installed, invalidLink, onCancel
             onChoose(next)
             return
           }
-          setNotice('This QR doesn’t match this menu. Try the latest table or seat QR from the restaurant.')
+          setNotice('This QR doesn’t match this menu. Try the latest table QR from the restaurant.')
         }
       }
       timer = window.setTimeout(checkFrame, 160)
@@ -114,8 +114,8 @@ export default function SeatScanner({ onChoose, installed, invalidLink, onCancel
       <div className="scan-preview" hidden={!scanning}>
         {scanning && <><video ref={video} muted playsInline /><span className="frame" /></>}
       </div>
-      <h1>{scanning ? 'Point at the QR code' : 'Scan your seat QR'}</h1>
-      <p>{scanning ? 'Keep the code inside the square.' : 'Use the code at your seat to open the right menu.'}</p>
+      <h1>{scanning ? 'Point at the QR code' : 'Scan your table QR'}</h1>
+      <p>{scanning ? 'Keep the code inside the square.' : 'Scan the code on your table, then choose your seat.'}</p>
       <button className="checkout" onClick={() => {
         if (!scanning && expandOnScan) expandMenu().catch(() => { /* Keep scanning in this tab. */ })
         setNotice('')

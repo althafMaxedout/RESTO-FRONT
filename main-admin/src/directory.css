@@ -1,0 +1,83 @@
+.directory { container-type:inline-size }
+.filters { display:flex; gap:10px; padding:18px; flex-wrap:wrap; align-items:center }
+.filters .field-control { flex:1 1 275px }
+.filters select,.filters .btn { width:auto; height:44px; font-size:13px }
+.filters select { padding:0 8px; color:var(--body) }
+.filters .btn { padding-inline:12px }
+.directory .notice,.directory .skeleton { margin:16px }
+.pager { font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding:15px 20px; flex-wrap:wrap }
+.pager>.row { gap:12px }
+.records { container-type:inline-size; font-size:13px; padding-bottom:4px }
+.records table { width:100%; border-spacing:0; table-layout:fixed; text-align:left }
+.records :is(td,th) { padding:14px 8px; border-top:1px solid var(--line); font-weight:440; color:var(--body); vertical-align:middle }
+.records th { font-weight:570; background:var(--subtle); padding-block:11px; font-size:12px; color:var(--muted) }
+.records :is(td,th):first-child { padding-left:20px; width:27% }
+.records th:nth-child(3) { width:106px }
+.records th:nth-child(4) { width:96px }
+.records th:nth-child(5) { width:115px }
+.records :is(td,th):last-child { padding-right:16px; width:140px; text-align:right }
+.records tbody tr:hover { background:var(--subtle) }
+.records .actions { gap:0; justify-content:flex-end }
+.actions .icon { width:37px; height:37px }
+.actions .icon:hover { background:var(--soft) }
+.records small { display:block; font-weight:420; font-size:12px; margin-top:2px }
+.entry { max-width:100%; text-align:left; color:var(--text); font-weight:610; gap:11px; font-size:13.5px }
+.entry:hover { color:var(--highlight) }
+.phone { margin-left:49px }
+.records .link { display:block; max-width:100%; text-align:left }
+.compact-list :is(td,th):last-child { width:55px; font-size:0; padding-right:12px }
+.compact-list :is(td,th):first-child { width:24% }
+.compact-list .avatar { width:33px; height:33px; font-size:12px }
+.compact-list td { padding-block:12px }
+@container(max-width:970px) {
+  .filters .field-control { flex-basis:100% }
+  .filters select { flex:1 }
+}
+@container(max-width:850px) {
+  .records:not(.compact-list) table,.records:not(.compact-list) tbody { display:block }
+  .records:not(.compact-list) thead { display:none }
+  .records:not(.compact-list) tr { display:grid; grid-template-columns:minmax(0,1fr) auto; padding:14px 16px; gap:9px; align-items:center; border-top:1px solid var(--line) }
+  .records:not(.compact-list) td { display:block; border:none; padding:0; width:auto; font-size:13px }
+  .records:not(.compact-list) td:nth-child(2) { grid-column:1/-1 }
+  .records:not(.compact-list) td:nth-child(5) { grid-column:1/-1; font-size:12px; color:var(--muted) }
+  .records:not(.compact-list) td:nth-child(4) { justify-self:end }
+  .records:not(.compact-list) td:last-child { grid-column:2; grid-row:1 }
+  .records:not(.compact-list) td[data-label]:before { content:attr(data-label); margin-right:7px; font-size:12px; color:var(--muted) }
+}
+@container(min-width:640px) and (max-width:780px) {
+  .compact-list :is(td,th) { padding-inline:5px; font-size:12px }
+  .compact-list :is(td,th):first-child { width:26%; padding-left:14px }
+  .compact-list .entry { font-size:12.5px; gap:7px }
+  .compact-list th:nth-child(3) { width:106px }
+  .compact-list th:nth-child(4) { width:86px }
+  .compact-list th:nth-child(5) { width:98px }
+  .compact-list :is(td,th):last-child { width:51px }
+}
+@container(max-width:639px) {
+  .compact-list table,.compact-list tbody { display:block }
+  .compact-list thead { display:none }
+  .compact-list tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; border-top:1px solid var(--line); align-items:center; padding:14px 16px }
+  .compact-list td { padding:0!important; width:auto!important; border:none; min-width:0 }
+  .compact-list td:last-child { grid-column:3; grid-row:1 }
+  .compact-list td:nth-child(5) { grid-row:2; grid-column:3; font-size:12px; color:var(--muted) }
+  .compact-list td:nth-child(3):before,.compact-list td:nth-child(4):before { content:attr(data-label); margin-right:7px; font-size:12px; color:var(--muted) }
+}
+@container(max-width:585px) {
+  .filters { display:grid; grid-template-columns:1fr 1fr; padding:14px; gap:8px }
+  .filters .field-control,.filters button:last-child { grid-column:1/-1 }
+  .filters select { width:100% }
+  .pager { padding:14px; justify-content:center }
+  .compact-list tr { grid-template-columns:minmax(0,1fr) auto }
+  .compact-list td:first-child { grid-column:1 }
+  .compact-list td:nth-child(2),.compact-list td:nth-child(5) { grid-column:1/-1; grid-row:auto }
+  .compact-list td:last-child { grid-column:2 }
+  .compact-list td:nth-child(5):before { content:"Registered "; }
+  .compact-list td:nth-child(4) { justify-self:end }
+}
+@container(max-width:430px) {
+  .records:not(.compact-list) td:first-child { grid-column:1/-1 }
+  .records:not(.compact-list) td:last-child { grid-row:auto; grid-column:1/-1 }
+  .records .actions { gap:8px }
+  .actions .icon { width:44px; height:42px; border:1px solid var(--line) }
+  .records td[data-label]:is(:nth-child(3),:nth-child(4)):before { display:block; margin-bottom:4px }
+}

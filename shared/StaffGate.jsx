@@ -56,12 +56,12 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
   }
 
   async function signOut() {
-    try {
-      await client.request(paths.logout, { method: "POST" });
-    } finally {
-      client.save(null);
-      setUser(null);
-    }
+    // The request captures the current token synchronously. Lock the local UI
+    // immediately even when the server is unreachable.
+    const logout = client.request(paths.logout, { method: "POST", signal: AbortSignal.timeout(10000) });
+    client.save(null);
+    setUser(null);
+    await logout;
   }
 
   if (user) return <div className={className}>{children(user, signOut)}</div>;
@@ -74,7 +74,7 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
           <p>{hint}</p>
           {loading ? <p role="status">Checking your session…</p> : (
             <form onSubmit={signIn}>
-              <label>{email ? "Email" : "Username"}<input key={email} name="login" type={email ? "email" : "text"} autoComplete="username" maxLength={email ? 254 : 150} required /></label>
+              <label>{email ? "Email" : "Username"}<input key={email ? "email" : "username"} name="login" type={email ? "email" : "text"} autoComplete="username" maxLength={email ? 254 : 150} required /></label>
               <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
               {message && <p className="error-message" role="alert">{message}</p>}
               <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
@@ -90,7 +90,7 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
 }
 
 export function Modal({ title, children, close, busy }) {
-  const ref = useRef();
+  const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();

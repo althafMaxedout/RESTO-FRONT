@@ -1,5 +1,42 @@
-.collection, .collection fieldset { display:grid; gap:12px; min-width:0; margin-top:12px; border:0; padding:0; }
-.collection summary { cursor:pointer; font-weight:600; padding:10px 0; }
-.collection .include-bill { display:flex; align-items:center; gap:10px; padding:8px 0; }
-.collection .include-bill input { width:20px; height:20px; }
-.collection input, .collection select { max-width:100%; }
+.checkout { display:flex; flex-direction:column; min-height:0; overflow:hidden }
+.checkout > h2 { padding:14px 16px 8px }
+.collection { min-height:0; flex:1; display:flex; flex-direction:column }
+.checkout-body { padding:0 15px 12px; overflow:auto; min-height:0; scrollbar-width:thin; flex:1 }
+.checkout-body>.pair { color:var(--muted); margin-bottom:3px }
+.checkout-body .due { color:var(--ink); margin:7px 0; padding-top:6px; border-top:1px dashed var(--border) }
+.due strong { font-size:1.5rem; color:var(--accent); letter-spacing:-.04em }
+.collection fieldset { border:0; min-width:0; margin:0; display:grid; gap:8px; padding:0 }
+.collection fieldset>label:first-child { display:flex; align-items:center; gap:10px }
+.collection fieldset>label:first-child select { padding-block:6px }
+.collection details { font-size:.88rem }
+.collection summary { cursor:pointer; color:var(--accent); font-weight:650; padding:4px 0 }
+.collection details button { margin:4px }
+.include-bill { display:flex; padding:6px; align-items:center }
+.methods,.keys { display:grid; grid-template-columns:repeat(3,1fr); gap:6px }
+.methods { grid-template-columns:repeat(auto-fit,minmax(51px,1fr)) }
+.methods button { flex-direction:column; padding:6px 3px; gap:2px; font-size:.84rem }
+.keys { margin-top:6px }
+.keys button { font-size:1.1rem; min-height:40px; padding:4px }
+.quick { grid-template-columns:repeat(4,1fr) }
+.quick button { color:var(--accent); font-size:.84rem; background:#f0faf6; min-height:34px }
+.cash-pad .pair { align-items:end; gap:14px }
+.cash-pad .pair label { flex:1 }
+.cash-pad strong { display:block; font-size:1.25rem; text-align:right }
+.cash-pad input { font-size:1.15rem; padding:6px 9px }
+.clear-input { width:100%; min-height:32px; padding:4px; background:transparent; border:0; color:var(--muted) }
+.collect-footer { padding:10px 14px; border-top:1px solid var(--border); background:#fff }
+.collect-footer button { width:100%; font-size:1.12rem; min-height:48px }
+.upi-code { display:block; width:min(100%,230px); margin:auto }
+.external { display:grid; gap:9px }
+
+.collection fieldset > label:first-child { white-space:nowrap }
+.collection fieldset > label:first-child select { width:auto; flex:1 }
+.cash-pad .pair label input { width:100%; padding:6px 9px; font-size:1.1rem }
+@media(min-width:621px) and (max-height:810px) {
+  .checkout > h2 { padding-block:10px 4px }
+  .checkout-body { padding-bottom:4px }
+  .collection fieldset { gap:6px }
+  .keys { margin-top:5px }
+  .clear-input { min-height:27px }
+  .collect-footer { padding-block:8px }
+}

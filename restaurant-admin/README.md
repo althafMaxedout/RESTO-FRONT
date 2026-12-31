@@ -1,6 +1,6 @@
 # Restaurant admin
 
-This React and Vite app uses the Django restaurant APIs for admin sign-in, cashier accounts, menu products, tables, seat QR downloads, daily sales, and restaurant settings.
+This React and Vite app uses the Django restaurant APIs for admin sign-in, cashier accounts, menu products, floors, areas, tables, table QR downloads, daily sales, and restaurant settings.
 
 ## Run locally
 
@@ -32,3 +32,9 @@ A cashier app that uses email sends `email`, `password`, and `role: "cashier"` t
 ## Production build
 
 Run `npm.cmd run build` in `testing-admin`. Serve `dist/` from your frontend host and configure that host to forward `/api/` to Django over HTTPS.
+
+## Manage tables and menu items
+
+Open **Tables & QR codes → Floors & areas** to add or rename locations. Assign a floor and area in **Add table** or **Edit table**. Deleting a location only clears that assignment. **View QR** downloads one shared code per table. Guests choose their seat after scanning.
+
+Use **Delete** on the relevant table, product or empty category. Deleting a product removes its variants too. For one variant, open **Products → Edit → Variants & add-ons**, choose **Delete variant**, then save the product. Choose **Undo** before saving to keep the variant. Close affected bills first. Sales history stays available.

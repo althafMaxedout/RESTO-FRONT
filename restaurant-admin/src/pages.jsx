@@ -68,10 +68,13 @@ export const pages = {
   },
   tables: {
     title: "Tables & QR codes",
-    description: "Select a seat to view and download its QR code.",
-    action: { label: "Add table", form: () => tableEditor() },
+    description: "One QR code per table. Guests scan it and choose their seat.",
+    action: { label: "Add table", form: (_, data) => tableEditor(null, data?.areas) },
     live: true,
-    load: ({ signal }) => allPages("tables/", signal),
+    async load({ signal }) {
+      const [tables, areas] = await Promise.all([allPages("tables/", signal), allPages("areas/", signal)]);
+      return { tables, areas };
+    },
     Component: Tables,
   },
   sales: {

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { allPages } from "./Catalog.jsx";
 import { Field } from "./ui.jsx";
 
 export function cashierEditor(cashier) {
@@ -10,6 +12,14 @@ export function cashierEditor(cashier) {
       <Field label={cashier ? "New password (optional)" : "Password"} name="password" type="password" autoComplete="new-password" required={!cashier} minLength={8} maxLength={256} />
       <Field label="First name" name="first_name" maxLength={150} defaultValue={cashier?.first_name} />
       <Field label="Last name" name="last_name" maxLength={150} defaultValue={cashier?.last_name} />
+      <fieldset className="wide"><legend>Point of sale permissions</legend>
+        {[
+          ["can_collect", "Record payments"], ["can_cancel", "Cancel rounds"],
+          ["can_transfer", "Transfer an open bill to another seat"],
+          ["can_reprint", "Reprint receipts"], ["can_view_totals", "View personal daily totals and restaurant payment log"],
+        ].map(([key, label]) => <Field key={key} label={label} name={key} type="checkbox"
+          defaultChecked={cashier?.[key] ?? key !== "can_transfer"} />)}
+      </fieldset>
       <Field label="Allow this cashier to sign in" name="is_active" type="checkbox" defaultChecked={cashier?.is_active ?? true} />
     </>,
     path: cashier ? `cashiers/${cashier.id}/` : "cashiers/",
@@ -21,6 +31,8 @@ export function cashierEditor(cashier) {
         first_name: form.get("first_name"),
         last_name: form.get("last_name"),
         is_active: form.has("is_active"),
+        ...Object.fromEntries(["can_collect", "can_cancel", "can_transfer", "can_view_totals", "can_reprint"]
+          .map(key => [key, form.has(key)])),
       };
       const password = form.get("password");
       if (password) data.password = password;
@@ -30,7 +42,46 @@ export function cashierEditor(cashier) {
   };
 }
 
-export function tableEditor(table) {
+export function areaEditor(kind, area) {
+  const label = kind === "floor" ? "floor" : "area";
+  return {
+    title: (area ? "Rename " : "Add ") + label,
+    fields: <Field label={label === "floor" ? "Floor name" : "Area name"} name="name" maxLength={80}
+      required defaultValue={area?.name} />,
+    submit: area ? "Save name" : "Add " + label,
+    path: area ? "areas/" + area.id + "/" : "areas/",
+    method: area ? "PATCH" : "POST",
+    payload: form => ({ kind, name: form.get("name").trim() }),
+    success: area ? "Name updated." : "Saved. You can now assign tables here.",
+  };
+}
+
+function AreaFields({ table, areas }) {
+  // Quick add is also available outside the tables page.
+  const [choices, setChoices] = useState(areas);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (areas) return;
+    const controller = new AbortController();
+    allPages("areas/", controller.signal).then(setChoices, e => {
+      if (!controller.signal.aborted) setError(e.message);
+    });
+    return () => controller.abort();
+  }, [areas]);
+  if (error) return <p className="wide notice error" role="alert">{error}</p>;
+  if (!choices) return <p className="wide" role="status">Loading floors and areas…</p>;
+  return <>
+    {["floor", "area"].map(kind => <label key={kind}>{kind === "floor" ? "Floor" : "Area"}
+      <select name={kind + "_id"} defaultValue={table?.[kind + "_id"] ?? ""}>
+        <option value="">Unassigned</option>
+        {choices.filter(a => a.kind === kind).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </label>)}
+    {!choices.length && <p className="wide hint">Create floors or areas in Tables &amp; QR codes. You can also assign this table later.</p>}
+  </>;
+}
+
+export function tableEditor(table, areas) {
   return {
     title: table ? `Edit Table ${table.number}` : "Add table",
     submit: table ? "Save table" : "Add table",
@@ -39,21 +90,23 @@ export function tableEditor(table) {
         <Field label="Table number" name="number" type="number" min="1" max="999" step="1" required />
         <Field label="Number of seats" name="capacity" type="number" min="1" max="100" step="1" required />
       </>}
-      {["name", "floor", "section", "waiter"].map(k => <Field key={k} label={k[0].toUpperCase() + k.slice(1)} name={k} defaultValue={table?.[k]} />)}
+      <Field label="Table name" name="name" maxLength={80} defaultValue={table?.name} />
+      <Field label="Waiter" name="waiter" maxLength={120} defaultValue={table?.waiter} />
+      <AreaFields table={table} areas={areas} />
       <label>Table state<select name="state" defaultValue={table?.state}>
         {["available", "reserved", "cleaning", "out_of_service"].map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}
       </select></label>
-      <Field type="checkbox" label="Enable shared table QR with seat selection" name="table_qr" defaultChecked={table?.table_qr} />
       <Field label="Accept orders at this table" name="active" type="checkbox" defaultChecked={table?.active ?? true} />
     </>,
     path: table ? `tables/${table.id}/` : "tables/",
     method: table ? "PATCH" : "POST",
     payload: form => {
-      const active = form.has("active");
+      if (!form.has("floor_id") || !form.has("area_id")) throw new Error("Wait for floors and areas to load, then try again.");
       return {
-        ...Object.fromEntries(form), active, table_qr: form.has("table_qr"),
+        ...Object.fromEntries(form), active: form.has("active"),
+        floor_id: Number(form.get("floor_id")) || null, area_id: Number(form.get("area_id")) || null,
       };
     },
-    success: table ? "Table updated." : "Table and seats created.",
+    success: table ? "Table updated." : "Table created. Select View QR to download its code.",
   };
 }

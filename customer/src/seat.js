@@ -38,7 +38,7 @@ export async function resolveSeat(code, signal) {
   try {
     seat = await seatRequest(code, { signal })
   } catch (error) {
-    if (error.status === 404) throw new Error('This seat QR is unavailable. Scan the QR at your seat again.')
+    if (error.status === 404) throw new Error('This table QR is unavailable. Scan the QR on your table again.')
     throw error
   }
   if (Array.isArray(seat.seats) && seat.seats.every(row => seatCode.test(row.code))) return seat

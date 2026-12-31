@@ -1,0 +1,138 @@
+// Offline browser contract tests. All requests, including payments, terminate in this test.
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, join, sep } from "node:path";
+
+const dist = resolve("dist");
+// A temporary, non-incognito profile lets Chrome evaluate installation on a secure
+// loopback origin. Requests are intercepted, including the service worker script.
+const context = await chromium.launchPersistentContext("", { channel: "chrome", headless: true, serviceWorkers:"allow" });
+const shop = { id: 4, name: "Market Café", time_zone: "Asia/Kolkata", currency: "INR", payment_methods: ["cash","upi","card"],
+  cash: true, upi: true, card: true, split_payments: true, partial_payments: true };
+const user = { id: 1, role: "cashier", username: "Test operator" };
+const now = new Date().toISOString();
+const tables = [1,2,3].map(number => ({ number, id: number, capacity: 2, state: "available", active: true, floor: "Terrace",
+  seats: [1,2].map(n => ({ number:n, id:number*10+n, occupied_since:now,
+    outstanding: n===1 ? "125.00" : "0.00", open_order_id:n===1 ? number : null })) }));
+const orders = tables.map(({ number }) => ({ id:number, table:number, service_table:number, seat_number:1,
+  opened_at:now, status:"open", collected:"0.00", total:"125.00", outstanding:"125.00", events:[], payments:[],
+  rounds:[{ id:number, created_at:now, status:number===3?"submitted":"served",
+    items:[{ id:1, name:"Coffee", quantity:1, unit_price:"125.00", line_total:"125.00", addons:[], settled_quantity:0 }] }] }));
+const errors = [];
+let sends = 0;
+await context.route("**/*", async route => {
+  const request = route.request();
+  const url = new URL(request.url());
+  const path = url.pathname;
+  if (url.origin !== "http://localhost:5175") return route.abort();
+  if (!path.startsWith("/api/")) {
+    const file = resolve(dist, "." + (path === "/" ? "/index.html" : path));
+    if (!file.startsWith(dist+sep) || !existsSync(file)) return route.fulfill({status:404});
+    return route.fulfill({path:file});
+  }
+  const json = body => route.fulfill({json: body});
+  const list = results => json({count:results.length,next:null,previous:null,results});
+  if (path === "/api/me/") return json({user,restaurant:shop});
+  if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:true},
+    totals:{ cash:"0.00",upi:"0.00",card:"0.00" },after:0});
+  if (path === "/api/tables/") return list(tables);
+  if (path === "/api/orders/") return list(orders);
+  if (path === "/api/orders/1/receipt/") return json({bill:orders[0],details:{...shop, zone:shop.time_zone, cashier:user.username}, issued:now});
+  if (path === "/api/collections/") {
+    sends++;
+    const payload=request.postDataJSON();
+    assert.equal(payload.payments[0].cash_received,"200.00");
+    assert.equal(payload.payments[0].amount,"125.00");
+    return route.abort("connectionreset");
+  }
+  if (path.startsWith("/api/collections/")) return json({state: request.method()==="GET" ? "unknown":"stopped"});
+  return route.fulfill({status:404});
+});
+try {
+  for (const [width,height] of [[1366,768],[1920,1080],[1024,768],[768,1024],[390,844]]) {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5500);
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.setViewportSize({width,height});
+    await page.addInitScript(()=>sessionStorage.setItem("restaurant-cashier-token","offline-fixture"));
+    await page.goto("http://localhost:5175/");
+    await page.locator(".dashboard").waitFor();
+    if (process.env.POS_CAPTURE && width === 1366) await page.screenshot({path:join(process.env.POS_CAPTURE,"dashboard.png")});
+    if (width === 1366) {
+      const registered = await page.evaluate(async () => {
+        const ready = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null),4000))]);
+        return !!ready?.active;
+      });
+      assert(registered, "The service worker did not install");
+      console.log("Service worker active", registered);
+      const cdp = await context.newCDPSession(page);
+      console.log("Installability", JSON.stringify(await cdp.send("Page.getInstallabilityErrors")));
+      const keys = await page.evaluate(async () => {
+        const names = await caches.keys();
+        const assets = await Promise.all(names.map(async n => (await (await caches.open(n)).keys()).map(r => new URL(r.url).pathname)));
+        return assets.flat();
+      });
+      assert(keys.includes("/index.html") && !keys.some(k => k.startsWith("/api/")));
+      console.log("Cached shell entries",keys.length);
+    }
+    const fit = async () => assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll(".pos-content,.box,.checkout-body,.register,.desk,.pos-header")].filter(x=>x.clientWidth && x.scrollWidth>x.clientWidth+2).map(x=>x.className)),[]);
+    await fit();
+    await page.keyboard.press("F2");
+    await page.locator(".table-face").first().click();
+    await page.locator(".seat-summary button").first().click();
+    await page.locator(".cash-pad").waitFor();
+    await fit();
+    const btn = name => page.getByRole("button",{name,exact:true});
+    if (width >= 1024) {
+      const rect=await page.locator(".collect-footer button").boundingBox();
+      assert(rect.y+rect.height<=height);
+    }
+    await btn("Exact").click();
+    await btn("Clear input").click();
+    await btn("+200").click();
+    await page.locator(".cash-pad strong").getByText(/75\.00/).waitFor();
+    const pay = page.locator(".collect-footer button");
+    await pay.scrollIntoViewIfNeeded();
+    const bounds = await pay.boundingBox();
+    assert(bounds.y + bounds.height <= height + 1, "Collect button outside viewport");
+    if (process.env.POS_CAPTURE && (width === 1366 || width===390)) await page.screenshot({path:join(process.env.POS_CAPTURE,"pos-"+width+".png")});
+    if (width >= 1024) assert.equal(await page.locator(".checkout-body").evaluate(el=>el.scrollTop),0);
+    await btn("Print bill").click();
+    await page.locator(".paper").waitFor();
+    assert((await page.pdf({width:"80mm",height:"220mm"})).length>5000);
+    await btn("Close").click();
+    await btn("UPI").click();
+    await page.getByLabel("UPI transaction reference").waitFor();
+    await btn("Card").click();
+    await page.getByLabel("Terminal reference").waitFor();
+    await btn("Cash").click();
+    if (width===1366) {
+      await pay.click();
+      await page.locator("dialog button.primary").click();
+      await btn("Check outcome").click();
+      await page.getByText(/No result yet/).waitFor();
+      await page.reload();
+      await btn("Check outcome").waitFor();
+      page.once("dialog", dialog=>dialog.accept());
+      await btn("Stop if missing").click();
+      await page.getByText(/Request stopped/).waitFor();
+      assert.equal(sends,1);
+      await context.setOffline(true);
+      await page.getByText(/Data may be stale/).waitFor();
+      await context.setOffline(false);
+      await page.getByText("Online", { exact:true }).waitFor();
+      assert.equal(sends,1);
+    }
+    console.log("PASS",width,height);
+    await page.close();
+  }
+  assert.deepEqual(errors,[]);
+  const sw=readFileSync(join(dist,"sw.js"),"utf8");
+  const assets=JSON.parse(sw.match(/^const ASSETS=(\[.*?\]),/)[1]);
+  assert(assets.some(p=>p.endsWith(".js")) && assets.some(p=>p.endsWith(".css")));
+  for (const file of assets) assert(!file.startsWith("/api/") && existsSync(join(dist,file)));
+  const manifest=JSON.parse(readFileSync(join(dist,"app.webmanifest"),"utf8"));
+  assert.equal(manifest.display,"standalone");
+  console.log("Static cache and manifest verified.");
+} finally { await context.close(); }

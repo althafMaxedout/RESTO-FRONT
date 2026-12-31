@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMoney } from "../../shared/Currency.jsx";
 import { api } from "./api.js";
+import { deleteDialog } from "./dialogs.jsx";
 import { Button, Field, Grid, Pagination, Panel, Pill } from "./ui.jsx";
 
 export async function allPages(path, signal) {
@@ -72,13 +73,23 @@ function ImageField({ row, product }) {
 
 function Rows({ initial, variants = false }) {
   const [rows, update] = useState(initial);
+  const [removed, mark] = useState(new Set());
+  function toggle(index) {
+    const next = new Set(removed);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    mark(next);
+  }
   return <div className="wide option-list">
     {variants && rows.length > 0 && <p className="hint">
       Each variant has its own stock. Enter the count left, use 0 for out of stock, or leave it blank for unlimited.
     </p>}
     {rows.map((row, i) => {
       const key = "choice-" + i + "-";
-      return <fieldset key={key} className="fields">
+      const deleting = removed.has(i);
+      return <div key={key} className="wide">
+        {deleting && <input type="hidden" name={key + "remove"} value={row.id || ""} />}
+        <fieldset className="fields" hidden={deleting} disabled={deleting}>
         <legend>{variants ? "Variant" : "Option"} {i + 1}</legend>
         <Field label="Name" name={key + "name"} defaultValue={row.name} required />
         <Field label="Price" type="number" min={variants ? ".01" : "0"} step=".01" name={key + "price"} defaultValue={row.price} required />
@@ -89,10 +100,19 @@ function Rows({ initial, variants = false }) {
         </>}
         <Field label="Display order" name={key + "display_order"} type="number" min="0" defaultValue={row.display_order ?? i} />
         <Field type="checkbox" label="Available" name={key + "available"} defaultChecked={row.available ?? true} />
-      </fieldset>;
+        </fieldset>
+        {variants && <div className="inline variant-actions">
+          {deleting && <span role="status">{row.name || "Variant " + (i + 1)} will be removed when you save.</span>}
+          <Button className={deleting ? "secondary small" : "danger small"} onClick={() => toggle(i)}>
+            {deleting ? "Undo" : row.id ? "Delete variant" : "Remove variant"}
+          </Button>
+        </div>}
+      </div>;
     })}
     <Button onClick={() => update([...rows, {}])}>Add {variants ? "variant" : "option"}</Button>
-    {rows.length > initial.length && <Button onClick={() => update(rows.slice(0, -1))}>Remove last</Button>}
+    {variants && removed.size > 0 && removed.size === rows.length &&
+      <p className="hint">Without variants, the menu will use the product’s base price and stock.</p>}
+    {!variants && rows.length > initial.length && <Button onClick={() => update(rows.slice(0, -1))}>Remove last</Button>}
   </div>;
 }
 
@@ -217,8 +237,14 @@ async function payload(form, path, row) {
   if (product || group) {
     const key = product ? "variants" : "options";
     const rows = [];
-    for (let i = 0; form.has("choice-" + i + "-name"); i++) {
+    const removed = [];
+    for (let i = 0; ; i++) {
       const prefix = "choice-" + i + "-";
+      if (product && form.has(prefix + "remove")) {
+        if (row.variants?.[i]?.id) removed.push(row.variants[i].id);
+        continue;
+      }
+      if (!form.has(prefix + "name")) break;
       const value = k => form.get(prefix + k);
       const option = { id: row[key]?.[i]?.id, name: value("name"), price: value("price"),
         display_order: Number(value("display_order")), available: form.has(prefix + "available") };
@@ -226,6 +252,7 @@ async function payload(form, path, row) {
         is_default: form.get("default") === String(i) });
       rows.push(option);
     }
+    if (removed.length) result.delete_variant_ids = removed;
     result[key] = rows;
   }
   return result;
@@ -289,6 +316,12 @@ export function catalogPage(path, title) {
             {!group && <Button disabled={busy} onClick={() => {
               if (row.archived || confirm("Archive " + row.name + " and hide it from customers?")) toggle("archived");
             }}>{row.archived ? "Restore" : "Archive"}</Button>}
+            {!group && <Button className="danger" disabled={busy}
+              onClick={() => edit(deleteDialog(path + "/" + row.id + "/", labels[path] + " “" + row.name + "”",
+                product ? "The product and its variants will be removed from the menu. Past sales will stay in your reports."
+                  : "Only empty categories can be deleted. Move any products, including archived ones, to another category first."))}>
+              Delete
+            </Button>}
           </div>,
         ] };
       });

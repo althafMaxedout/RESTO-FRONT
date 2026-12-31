@@ -20,6 +20,8 @@ const sections = {
     ["radius_m", "Ordering radius in metres", "number", 1, 1000], ["requires_location", "Require customer location", "checkbox"],
   ] },
   payments: { title: "Payment methods", fields: [
+    ["upi_address", "Restaurant UPI payment address (optional, INR)"],
+    ["receipt_registration", "Registration details on receipts"], ["receipt_footer", "Receipt footer"],
     ["cash", "Cash", "checkbox"], ["upi", "UPI", "checkbox"], ["card", "Card", "checkbox"],
     ["partial_payments", "Allow partial payments", "checkbox"], ["split_payments", "Allow split and combined payments", "checkbox"],
   ] },

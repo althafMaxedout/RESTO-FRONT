@@ -29,6 +29,15 @@ export function Dialog({ title, busy = false, close, children }) {
   );
 }
 
+export function deleteDialog(path, label, detail) {
+  return {
+    title: "Delete " + label + "?",
+    method: "DELETE", path, payload: () => undefined,
+    fields: <p className="wide">{detail}</p>,
+    submit: "Delete", success: label + " deleted.",
+  };
+}
+
 export function EditDialog({ action, close, onSaved, handleExpired }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,17 +69,18 @@ export function EditDialog({ action, close, onSaved, handleExpired }) {
         <div className="fields">{action.fields}</div>
         {error && <p className="notice error" role="alert">{error}</p>}
         <div className="dialog-actions">
-          <Button type="submit" className="primary" disabled={busy}>{action.submit}</Button>
+          {action.method === "DELETE" && <Button disabled={busy} onClick={close}>Cancel</Button>}
+          <Button type="submit" className={action.method === "DELETE" ? "danger solid" : "primary"} disabled={busy}>{action.submit}</Button>
         </div>
       </form>
     </Dialog>
   );
 }
 
-export function QrDialog({ table, seat, close, handleExpired }) {
+export function QrDialog({ table, close, handleExpired }) {
   const [url, setUrl] = useState(null);
   const [refresh, bump] = useState(0);
-  const path = (seat.tableCode ? "tables/" : "seats/") + seat.id + "/qr/";
+  const path = "tables/" + table.id + "/qr/";
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -92,7 +102,7 @@ export function QrDialog({ table, seat, close, handleExpired }) {
     };
   }, [path, refresh, handleExpired]);
 
-  const label = "Table " + table.number + (seat.tableCode ? "" : " · Seat " + seat.number);
+  const label = "Table " + table.number;
   return (
     <Dialog title={label} close={close}>
       <div className="fields">
@@ -107,7 +117,7 @@ export function QrDialog({ table, seat, close, handleExpired }) {
               setUrl(null); setError(""); bump(n => n + 1);
             } catch (e) { setError(e.message); }
           }}>Replace QR</Button>
-        </> : !error && <p className="wide muted" role="status">Loading seat QR code…</p>}
+        </> : !error && <p className="wide muted" role="status">Loading table QR code…</p>}
       </div>
       {error && <p className="notice error" role="alert">{error}</p>}
     </Dialog>

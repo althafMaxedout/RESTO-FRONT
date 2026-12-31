@@ -1,199 +1,140 @@
 import { useEffect, useState } from "react";
-import { StaffGate, Topbar } from "../../shared/StaffGate.jsx";
-import { createClient } from "../../shared/staff-client.js";
+import { Armchair, Bell, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, CreditCard, Download, Fullscreen,
+  History as HistoryIcon, LayoutDashboard, LockKeyhole, LogOut, Menu, MonitorCog, ReceiptText, RefreshCw, Utensils, Wifi, X } from "lucide-react";
+import { StaffGate, Modal } from "../../shared/StaffGate.jsx";
+import { CurrencyProvider } from "../../shared/Currency.jsx";
+import { client, useActions, useRegister, dateTime, seatLabel } from "./register.js";
+import { Dashboard, Tables } from "./Operations.jsx";
+import { Billing } from "./Workspace.jsx";
+import { History } from "./History.jsx";
+import Receipt from "./Receipt.jsx";
+import { useInstall } from "./install.js";
+import "@fontsource-variable/geist";
 
-import CollectionForm from "./CollectionForm.jsx";
-
-const client = createClient("restaurant-cashier-token");
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
-import { CurrencyProvider, useMoney } from "../../shared/Currency.jsx";
-const stateText = { submitted: "Awaiting acceptance", accepted: "Accepted", preparing: "Preparing", ready: "Ready", served: "Served", cancelled: "Cancelled", open: "Open", paid: "Paid" };
-const nextState = {
-  submitted: ["accepted", "Accept round"],
-  accepted: ["preparing", "Start preparing"],
-  preparing: ["ready", "Mark ready"],
-  ready: ["served", "Mark served"],
-};
-const label = order => "Table " + String(order.table).padStart(2, "0") + " · Seat " + String(order.seat_number).padStart(2, "0");
+/** @type {Array<[string, import("lucide-react").LucideIcon]>} */
+const links = [
+  ["Dashboard",LayoutDashboard], ["Tables & seats",Armchair], ["Live orders",Utensils],
+  ["Billing",ReceiptText], ["Payments",CreditCard], ["Bill history",HistoryIcon], ["Device settings",MonitorCog],
+];
 
-function RoundCard({ batch, index, canEdit, update, busy }) {
-  const money = useMoney();
-  const next = nextState[batch.status];
-  return (
-    <section className="round">
-      <div className="bill-heading">
-        <h3>Round {index + 1}</h3>
-        <span className={"status-pill " + (batch.status === "submitted" ? "waiting" : "")}>{stateText[batch.status] || batch.status}</span>
-      </div>
-      <ul>{batch.items.map(line => (
-        <li key={line.id}><span>{line.quantity} × {line.name} {line.variant_name}
-          {line.addons.map(a => " + " + a.quantity + " × " + a.name)}</span><strong>{money(Number(line.unit_price) * line.quantity)}</strong></li>
-      ))}</ul>
-      {batch.note && <p className="bill-note">{batch.note}</p>}
-      {canEdit && next && <div className="actions">
-        <button className="primary" onClick={() => update(batch.id, next[0])} disabled={busy}>{next[1]}</button>
-        <button disabled={busy} onClick={() => {
-          const reason = window.prompt("Reason for cancelling this round");
-          if (reason?.trim()) update(batch.id, "cancelled", reason.trim());
-        }}>Cancel round</button>
-      </div>}
-    </section>
-  );
-}
-
-function Bill({ order, busy, update, settle, settings, others }) {
-  const money = useMoney();
-  if (!order) return <section className="panel panel-body"><h2>No bill selected</h2><p className="muted">Select an order to see its rounds and payment status.</p></section>;
-  const open = order.status === "open";
-  const payable = open && order.rounds.length > 0 &&
-    order.rounds.every(round => ["served", "cancelled"].includes(round.status));
-  return (
-    <section className="panel panel-body" aria-label="Selected order">
-      <div className="bill-heading">
-        <div><p className="queue-meta">Order #{order.id}</p><h2>{label(order)}</h2></div>
-        <span className={"status-pill " + (order.status === "paid" ? "good" : "")}>{stateText[order.status]}</span>
-      </div>
-      {order.rounds.map((batch, index) => (
-        <RoundCard key={batch.id} batch={batch} index={index} canEdit={open} busy={busy}
-          update={(id, status, reason) => update(order.id, id, status, reason)} />
-      ))}
-      <div className="bill-heading bill-total">
-        <span>{order.status === "paid" ? "Amount paid" : "Bill total"}</span>
-        <strong>{money(order.paid_amount ?? order.total)}</strong>
-      </div>
-      {order.payments?.map(p => <p key={p.id}>{p.method.toUpperCase()} · {money(p.amount)} · {new Date(p.at).toLocaleString(undefined, { timeZone: settings.time_zone })}</p>)}
-      {payable ? <CollectionForm key={order.id + "-" + order.outstanding} order={order} busy={busy}
-        settings={settings} others={others.filter(o => o.id !== order.id)} record={settle} /> : open && <p className="muted">Serve or cancel all rounds before recording payment.</p>}
-    </section>
-  );
-}
-
-function Shift({ user, signOut }) {
-  const money = useMoney();
-  const [status, setStatus] = useState("open");
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState(null);
-  const [selected, setSelected] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [syncError, setSyncError] = useState("");
-  const [actionError, setActionError] = useState("");
-  const [others, setOthers] = useState([]);
-  const [revision, refresh] = useState(0);
-  const [settings, setSettings] = useState(user.restaurant || {});
-
+function Register({ user, signOut }) {
+  const [page, setPage] = useState("Dashboard");
+  const [selected, select] = useState(null);
+  const [collapsed, shrink] = useState(false);
+  const [mobile, drawer] = useState(false);
+  const [inbox, toggle] = useState(false);
+  const [now, tick] = useState(Date.now);
+  const [width, paper] = useState(localStorage.getItem("pos:width") === "58" ? "58" : "80");
+  const [sound, audio] = useState(localStorage.getItem("pos:sound") === "yes");
+  const sync = useRegister(sound);
+  const data = sync.snapshot;
+  const actions = useActions(user, sync);
+  const install = useInstall();
+  const shop = data?.restaurant || user.restaurant;
+  const name = [user.first_name,user.last_name].filter(Boolean).join(" ") || user.username;
+  const billing = page === "Billing" || page === "Live orders";
+  function go(next, id = null) {
+    setPage(next); select(id); drawer(false); toggle(false);
+    if (!actions.notice?.error) actions.announce(null);
+  }
+  const exit = () => {
+    if (actions.busy && !sync.error) return;
+    void signOut().catch(() => {});
+  };
   useEffect(() => {
-    if (busy) return;
-    const controller = new AbortController();
-    let timer;
-    async function read() {
-      try {
-        const data = await client.request("orders/?status=" + status + "&page=" + page, { signal: controller.signal });
-        const payable = [];
-        const hasPayable = status === "open" && data.results.some(o => o.rounds.every(r => ["served", "cancelled"].includes(r.status)));
-        const profile = hasPayable && await client.request("me/", { signal: controller.signal });
-        if (profile && !controller.signal.aborted) setSettings(profile.restaurant);
-        if (profile?.restaurant?.split_payments) {
-          if (!data.next && !data.previous) {
-            payable.push(...data.results.filter(o => o.rounds.every(r => ["served", "cancelled"].includes(r.status))));
-          }
-          let next = data.next || data.previous ? 1 : 0;
-          while (next) {
-            const batch = await client.request("orders/?payable=1&page=" + next, { signal: controller.signal });
-            payable.push(...batch.results);
-            next = batch.next ? next + 1 : 0;
-          }
-        }
-        if (!controller.signal.aborted) { setOthers(payable); setResult(data); setSyncError(""); }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          if (page > 1 && error.message === "Invalid page.") setPage(1);
-          else setSyncError(error.message);
-        }
-      } finally {
-        if (!controller.signal.aborted) timer = window.setTimeout(read, 5000);
-      }
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    function keyboard(e) {
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Escape") drawer(false);
+      const link = { F2: "Tables & seats", F4: "Live orders", F8: "Billing" }[e.key];
+      if (link) { e.preventDefault(); go(link); }
     }
-    void read();
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [status, page, revision, busy]);
-
-  function changeFeed(next) {
-    setResult(null);
-    setStatus(next);
-    setPage(1);
-    setSelected(null);
-    setActionError("");
-  }
-
-  async function change(path, method, payload, success) {
-    if (busy) return;
-    setBusy(true);
-    setActionError("");
-    setMessage("");
-    try {
-      const order = await client.request(path, { method, payload });
-      if (Array.isArray(order)) setResult(null);
-      else setResult(current => current ? {
-        ...current, results: current.results.flatMap(previous => previous.id !== order.id
-          ? [previous] : order.status === status ? [order] : []),
-      } : current);
-      setMessage(success);
-      refresh(value => value + 1);
-    } catch (error) {
-      setActionError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const rows = result?.results ?? [];
-  const order = rows.find(row => row.id === selected) ?? rows[0];
-
-  return <>
-    <Topbar initials={user.restaurant.name.slice(0, 2).toUpperCase()} title={user.restaurant.name} account={user.username} signOut={signOut} />
-    <main className="staff-content">
-      <div className="page-title">
-        <div><h1>Cashier orders</h1><p>Review table orders, track their rounds, and record payment.</p></div>
-        <button type="button" onClick={() => refresh(value => value + 1)} disabled={busy}>Refresh</button>
-      </div>
-      {message && <p className="notice" role="status">{message}</p>}
-      {(actionError || syncError) && <p className="error-message" role="alert">{actionError || syncError}</p>}
-      <div className="queue-layout">
-        <section className="panel" aria-label="Order queue">
-          <div className="panel-head queue-tabs">
-            <button aria-pressed={status === "open"} onClick={() => changeFeed("open")} disabled={busy || status === "open"}>Open bills</button>
-            <button aria-pressed={status === "paid"} onClick={() => changeFeed("paid")} disabled={busy || status === "paid"}>Paid bills</button>
-          </div>
-          {!result ? <p className="panel-body" role="status">Loading orders…</p>
-            : rows.length === 0 ? <p className="panel-body">No {status} bills.</p>
-            : <div className="queue-list">{rows.map(row => (
-              <button className="queue-item" key={row.id} aria-pressed={order?.id === row.id}
-                onClick={() => { setSelected(row.id); setActionError(""); }} disabled={busy}>
-                <span>{label(row)}{row.payment_status === "partial" && " · Part paid"}<small>Order #{row.id}</small></span><strong>{money(row.status === "open" ? row.outstanding : row.total)}</strong>
-              </button>
-            ))}</div>}
-          {result && (result.previous || result.next) && <div className="page-nav">
-            <span>Page {page}</span>
-            <button disabled={!result.previous || busy} onClick={() => setPage(value => value - 1)}>Previous</button>
-            <button disabled={!result.next || busy} onClick={() => setPage(value => value + 1)}>Next</button>
-          </div>}
-        </section>
-        <Bill order={order} busy={busy} settings={settings} others={others}
-          update={(id, batch, state, reason) => change("orders/" + id + "/rounds/" + batch + "/", "PATCH", { status: state, reason }, "Round updated.")}
-          settle={payload => change("collections/", "POST", payload, "Payment recorded.")} />
-      </div>
-    </main>
-  </>;
+    window.addEventListener("keydown",keyboard);
+    return () => window.removeEventListener("keydown",keyboard);
+  });
+  return <div className={"register " + (collapsed ? "collapsed " : "") + (mobile ? "drawer-open" : "")}>
+    {mobile && <button className="shade" aria-label="Close menu" onClick={() => drawer(false)}/>}
+    <aside className="rail">
+      <div className="brand">{shop.appearance?.logo ? <img src={"/api/images/" + shop.appearance.logo + "/"} alt=""/> :
+        <span><Utensils size={21}/></span>}<div><strong>{shop.name}</strong><small>Point of sale</small></div></div>
+      <nav>{links.map(([label,Icon],index) => <button title={label} key={label} aria-label={label}
+        aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
+        <Icon size={19}/><span>{label}</span>{index === 2 && sync.notifications.length > 0 && <i>{sync.notifications.length}</i>}
+      </button>)}</nav>
+      <button className="collapse" onClick={() => shrink(!collapsed)} aria-label="Toggle sidebar">
+        {collapsed ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}<span>Collapse sidebar</span></button>
+      <button onClick={exit} disabled={actions.busy && !sync.error} aria-label="Sign out" title="Sign out"><LogOut size={19}/><span>Sign out</span></button>
+    </aside>
+    <div className="desk">
+      <header className="pos-header">
+        <button className="mobile-menu" aria-label="Menu" onClick={() => drawer(true)}><Menu size={20}/></button>
+        <div className="heading"><h1>{page}</h1><small>{shop.name} · {dateTime(now,shop.time_zone)}</small></div>
+        <div className="row">
+          <span className={"connection " + (sync.error ? "lost" : "")} title={sync.error || "Server connection"}>
+            {sync.error ? <CloudOff size={16}/> : <Wifi size={16}/>}<span>{sync.error ? "Disconnected" : data ? "Online" : "Connecting"}</span>
+          </span>
+          <button aria-label="Refresh" title="Refresh" onClick={sync.refresh}><RefreshCw size={18}/></button>
+          {document.fullscreenEnabled && <button className="expand" title="Full screen" aria-label="Full screen" onClick={async () => {
+            try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
+            catch { actions.announce({error:true,message:"Full screen unavailable."}); }
+          }}><Fullscreen size={19}/></button>}
+          <button title="Notifications" aria-label="Notifications" onClick={() => toggle(true)}><Bell size={18}/>
+            {!!sync.notifications.length && <i>{sync.notifications.length}</i>}</button>
+          <button title="Lock and sign out" aria-label="Lock and sign out" onClick={exit} disabled={actions.busy && !sync.error}><LockKeyhole size={17}/></button>
+          <div className="operator"><b>{name.slice(0,1).toUpperCase()}</b><span>{name}<small>Cashier</small></span></div>
+        </div>
+      </header>
+      {sync.error && <div className="alert" role="alert"><CloudOff size={17}/>Data may be stale. {sync.error}<button onClick={sync.refresh}>Reconnect</button></div>}
+      {actions.notice && <div className={actions.notice.error ? "alert" : "message"} role="status">
+        {actions.notice.error ? <CircleAlert size={18}/> : <Check size={18}/>} {actions.notice.message}
+        {actions.notice.bill && <button disabled={actions.busy} onClick={() => actions.print(actions.notice.bill)}>Print receipt</button>}
+        <button aria-label="Dismiss" onClick={() => actions.announce(null)}><X size={16}/></button></div>}
+      {actions.pending.map(id => <div className="alert" key={id}>Unconfirmed payment · {id.slice(0,8)}
+        <button disabled={actions.busy} onClick={() => actions.reconcile(id,false)}>Check outcome</button>
+        <button disabled={actions.busy} onClick={() => {
+          if (confirm("Check again and prevent this request from posting if it has not arrived? Recorded payments remain intact.")) actions.reconcile(id,true);
+        }}>Stop if missing</button>
+      </div>)}
+      <main className={billing ? "pos-content fixed" : "pos-content"} key={page}>
+        {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
+          billing ? <Billing data={data} selected={selected} select={select} actions={actions} live={page === "Live orders"}/> :
+          page === "Dashboard" ? <Dashboard data={data} go={go} actions={actions}/> :
+          page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
+          page === "Device settings" ? <section className="box preferences">
+            <h2>Register preferences</h2>
+            <label>Receipt paper<select value={width} onChange={e => { paper(e.target.value); localStorage.setItem("pos:width",e.target.value); }}>
+              <option value="58">58 mm</option><option value="80">80 mm</option></select></label>
+            <label className="check"><input type="checkbox" checked={sound} onChange={e => {
+              audio(e.target.checked); localStorage.setItem("pos:sound",e.target.checked ? "yes" : "no");
+            }}/>Sound for new order notifications</label>
+            <p>F2 · Tables & seats　 F4 · Live orders　 F8 · Billing</p>
+            <h2>Cashier app</h2>
+            {install.prompt ? <button onClick={install.open}><Download size={16}/> Install cashier app</button> :
+              <p>{install.standalone ? "Running as an installed app." : "Open this site over HTTPS or localhost. Choose Install app in your browser when available."}</p>}
+            {install.update && <button disabled={actions.busy} onClick={install.apply}>Reload to update</button>}
+            <p>Printing uses the browser print dialog. Match the paper width there or choose Save as PDF.</p>
+          </section> : <History payments={page === "Payments"} actions={actions} data={data}/>}
+      </main>
+    </div>
+    {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
+      {!sync.notifications.length ? <p>No new notifications since opening this register.</p> : <>
+        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Billing",e.order_id)}>
+          {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
+        <button onClick={sync.clear}>Mark all read</button></>}
+    </Modal>}
+    {actions.receipt && <Receipt receipt={actions.receipt} width={width} close={() => actions.preview(null)}/>}
+  </div>;
 }
 
 export default function App() {
-  return (
-    <StaffGate client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
-      hint="Use the cashier account set up by your restaurant admin." allowEmail>
-      {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
-        <Shift user={user} signOut={signOut} />
-      </CurrencyProvider>}
-    </StaffGate>
-  );
+  return <StaffGate client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
+    hint="Use the cashier account set up by your restaurant admin." allowEmail>
+    {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
+      <Register user={user} signOut={signOut}/>
+    </CurrencyProvider>}
+  </StaffGate>;
 }

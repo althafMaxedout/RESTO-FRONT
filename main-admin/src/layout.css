@@ -1,0 +1,70 @@
+.shell { display:grid; grid-template-columns:244px minmax(0,1fr); transition:grid-template-columns var(--ease) }
+.shell.small { grid-template-columns:72px minmax(0,1fr) }
+aside { position:sticky; top:0; height:100dvh; padding:0 14px 16px; display:flex; flex-direction:column; overflow:auto; background:var(--nav); color:var(--nav-text) }
+aside>.between { min-height:88px; padding-inline:10px }
+aside .icon { color:inherit }
+aside h3 { margin:28px 12px 10px; text-transform:uppercase; font-size:10.5px; letter-spacing:.105em; color:#95a7c4; line-height:18px }
+.nav-link { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; border-radius:9px; padding:10px 14px; margin-bottom:4px; text-align:left; font-weight:500; white-space:nowrap }
+.nav-link:hover { background:var(--nav-hover); color:white }
+.nav-link[aria-current] { color:white; background:var(--primary); box-shadow:inset 0 1px #ffffff20 }
+.nav-account { margin-top:auto; padding-top:26px }
+.nav-account button:first-child { border-top:1px solid #26334c; padding:17px 9px; border-radius:0; color:white; font-weight:560 }
+.nav-account small,.account small { display:block; font-size:12px; font-weight:410 }
+.nav-account small { color:#9aaec9 }
+.nav-account .avatar { background:#233556; color:#c8dcff; width:34px; height:34px }
+.small>aside { padding-inline:10px }
+.small>aside>.between { justify-content:center; padding:0 }
+.small>aside .nav-link { justify-content:center; padding-inline:0 }
+.small>aside h3 { display:none }
+.small>aside nav { margin-top:32px }
+.small>aside nav>div:nth-child(2) { border-top:1px solid #26334c; margin-top:18px; padding-top:18px }
+.small>aside .brand div,.small>aside .nav-link>span:not(.avatar) { display:none }
+.top { height:68px; padding:0 var(--pad); background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; color:var(--muted); font-size:13.5px }
+.top>.inline:first-child { margin-left:-9px }
+.top nav { padding-left:15px; border-left:1px solid var(--line); margin-left:1px }
+.top strong,.account button { font-weight:580; color:var(--text) }
+.top nav button:hover { color:var(--highlight) }
+.quick-find { background:var(--subtle); border:1px solid var(--line); color:var(--muted); width:clamp(234px,21vw,342px); white-space:nowrap; border-radius:10px; padding:0 10px 0 13px; height:39px; gap:10px; font-size:13px }
+.quick-find:hover { border-color:var(--highlight) }
+kbd { margin-left:auto; font:inherit; font-size:11px; border-radius:5px; border:1px solid var(--line); padding:1px 5px; background:var(--card) }
+.account { position:relative; border-left:1px solid var(--line); padding-left:20px; margin-left:4px }
+.account>button { gap:10px; text-align:left }
+.account>button .ellipsis { max-width:144px }
+.account svg { color:var(--muted) }
+.popup { position:absolute; top:calc(100% + 9px); right:0; display:grid; z-index:4; box-shadow:var(--lift); padding:6px; width:204px; border-radius:11px; animation:enter var(--ease) }
+.popup button { display:flex; align-items:center; gap:10px; height:42px; padding:0 10px; border-radius:7px; font-size:13.5px; color:var(--body); font-weight:500 }
+.popup button:hover,.result:hover { background:var(--soft); color:var(--highlight) }
+.content { margin:auto; max-width:1720px; padding:var(--pad) var(--pad) 44px; animation:fade var(--ease) }
+.mobile { display:none }
+.offcanvas { margin:0; width:268px; height:100dvh; max-height:none; border-radius:0 14px 14px 0; animation:slide-in var(--ease) }
+@keyframes slide-in { from { transform:translateX(-100%) } }
+.finder { width:550px; margin-top:10dvh; max-height:80dvh; padding:16px; color:var(--muted) }
+.finder>div:first-child { margin-bottom:12px }
+.finder p { font-size:13px; padding:8px }
+.finder .result { width:100%; padding:10px; color:var(--text); gap:12px; font-weight:550; text-align:left; border-radius:10px }
+.result small { font-weight:400 }
+.finder .link { margin:10px 10px 0 }
+.profile p { margin-bottom:12px; overflow-wrap:anywhere }
+.profile .avatar { margin-top:22px }
+.toast { position:fixed; z-index:10; right:24px; bottom:24px; max-width:calc(100% - 48px); gap:12px; box-shadow:var(--lift); font-weight:540; padding:16px 20px; animation:enter var(--ease) }
+.toast svg { color:var(--success) }
+.session { max-width:520px; margin:18vh auto; padding:24px }
+.session .brand { margin-bottom:26px }
+@media(max-width:1110px) {
+  .shell,.shell.small { display:block }
+  .shell>aside,.desktop { display:none }
+  .mobile { display:inline-flex }
+}
+@media(max-width:870px) {
+  .account>button span:not(.avatar),.account>button svg { display:none }
+  .account { padding-left:12px; margin:0 }
+}
+@media(max-width:700px) {
+  .top { height:60px; gap:0 }
+  .top nav { padding:0; margin:0; border:0 }
+  .top .inline { gap:2px }
+  .top nav button,.top nav svg,.quick-find>*:not(svg) { display:none }
+  .quick-find { width:40px; padding:0; justify-content:center; background:transparent; border:none }
+  .account .avatar { width:34px; height:34px }
+  .account { padding-left:5px; border:none }
+}

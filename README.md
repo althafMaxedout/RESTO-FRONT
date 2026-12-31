@@ -1,5 +1,5 @@
 # Restaurant React apps
- 
+
 This workspace contains four independent React applications. Each app has its own source, configuration, and production build.
 
 | App | Folder | URL | Command |
@@ -25,6 +25,6 @@ The customer app indexes the current menu by product ID and each product's varia
 
 The Django backend lives in the sibling `Restaurat_project/`. Its local QR links default to the customer app on port 5173. Set `MENU_BASE_URL` in the backend environment to change the customer origin.
 
-Main admin signs in with the Django superuser, then creates a restaurant and its owner. The owner creates cashier accounts, products, and table seats. The customer scans a seat QR and shares location if the restaurant requires it. The cashier processes and settles the bill.
+Main admin signs in with the Django superuser, then creates a restaurant and its owner. The owner creates cashier accounts, products, and table seats. The customer scans the table QR, chooses a seat, and shares location if the restaurant requires it. The cashier processes and settles the bill.
 
 [Backend architecture](../Restaurat_project/ARCHITECTURE.md)

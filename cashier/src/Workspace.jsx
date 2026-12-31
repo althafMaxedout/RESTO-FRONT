@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Printer, Search, ArrowRightLeft, ChevronLeft, Clock3 } from "lucide-react";
+import { Modal } from "../../shared/StaffGate.jsx";
+import { useMoney } from "../../shared/Currency.jsx";
+import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
+import CollectionForm from "./CollectionForm.jsx";
+
+const steps = {
+  submitted: ["accepted", "Accept"],
+  accepted: ["preparing", "Start preparing"],
+  preparing: ["ready", "Mark ready"],
+  ready: ["served", "Mark served"],
+};
+
+export function Status({ order }) {
+  return <span className={"tag " + (order.status === "paid" || payable(order) ? "green" : "amber")}>{amountLabel(order)}</span>;
+}
+
+function Transfer({ order, actions, tables, close }) {
+  const [target, set] = useState("");
+  const available = tables.filter(t => t.active && t.state === "available").flatMap(t =>
+    t.seats.filter(s => !s.open_order_id).map(s => ({ id: s.id, label: "Table " + t.number + " · Seat " + s.number })));
+  return <Modal title={"Transfer bill #" + order.id} close={close} busy={actions.busy}>
+    <p>{seatLabel(order)} · All rounds and payments move with this bill.</p>
+    <label>New location<select value={target} onChange={e => set(e.target.value)}>
+      <option value="">Select an empty seat</option>
+      {available.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+    </select></label>
+    <button className="primary" disabled={actions.busy || !available.some(s => String(s.id) === target)} onClick={() => {
+      close(); actions.change("orders/" + order.id + "/transfer/", "POST", { seat_id: Number(target) });
+    }}>Confirm transfer</button>
+  </Modal>;
+}
+
+export function Round({ batch, number, order, actions, permissions, zone }) {
+  const money = useMoney();
+  const next = steps[batch.status];
+  const [reason, set] = useState(null);
+  function update(status, note = "") {
+    actions.change("orders/" + order.id + "/rounds/" + batch.id + "/", "PATCH", { status, reason: note });
+  }
+  return <section className={"round " + batch.status}>
+    <div className="pair"><strong>Round {number}</strong><span className={"tag " + (next ? "amber" : "")}>{batch.status}</span></div>
+    <small>{dateTime(batch.created_at, zone)}</small>
+    {batch.items.map(line => <div className="line" key={line.id}>
+      <b>{line.quantity}×</b><div><strong>{line.name} {line.variant_name}</strong>
+        {line.addons.map((a,i) => <small key={i}>+ {a.quantity} × {a.name}</small>)}
+        <small>{money(line.unit_price)} each{line.settled_quantity > 0 && " · " + line.settled_quantity + " paid"}</small>
+      </div><strong>{money(line.line_total)}</strong>
+    </div>)}
+    {batch.note && <p className="note">{batch.note}</p>}
+    {batch.reason && <p>Cancelled · {batch.reason}</p>}
+    {order.status === "open" && next && <div className="row">
+      <button className="primary" disabled={actions.busy} onClick={() => update(next[0])}>{next[1]}</button>
+      {permissions.cancel && <button className="danger" disabled={actions.busy} onClick={() => set("")}>Cancel round</button>}
+    </div>}
+    {reason !== null && <Modal title={"Cancel round " + number + "?"} close={() => set(null)} busy={actions.busy}>
+      <label>Reason<textarea value={reason} onChange={e => set(e.target.value)} maxLength={300}/></label>
+      <button disabled={!reason.trim() || actions.busy} className="danger" onClick={() => {
+        update("cancelled", reason.trim()); set(null);
+      }}>Confirm cancellation</button>
+    </Modal>}
+  </section>;
+}
+
+export function PaymentTrail({ payments, zone }) {
+  const money = useMoney();
+  return payments.map(p => <div className="payment-line" key={p.id}>
+    <div className="pair"><b>{p.method.toUpperCase()} {p.card_type}</b><strong>{money(p.amount)}</strong></div>
+    <small>Transaction #{p.collection} · {p.operator} · {dateTime(p.at, zone)}</small>
+    {p.received && <small>{p.tender_amount !== p.amount && "Combined "}Cash received {money(p.received)} · Change {money(p.change)}</small>}
+    {p.method !== "cash" && <small>Manually recorded {p.reference} {p.terminal && " · Terminal " + p.terminal}</small>}
+  </div>);
+}
+
+export function Details({ order, data, actions }) {
+  const [transfer, show] = useState(false);
+  const format = useMoney();
+  const { restaurant, permissions } = data;
+  const canPrint = order.status !== "cancelled" && (permissions.reprint || !order.events.some(e => e.action === "receipt"));
+  return <>
+    <div className="bill-title">
+      <div className="pair"><h2>{seatLabel(order)}</h2><Status order={order} /></div>
+      <small>Bill #{order.id} · {dateTime(order.opened_at, restaurant.time_zone)} {order.waiter && " · " + order.waiter}</small>
+      <div className="row">
+        {canPrint && <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={16}/>{order.status === "paid" ? "Receipt" : "Print bill"}</button>}
+        {order.status === "open" && permissions.transfer &&
+          <button disabled={actions.busy} onClick={() => show(true)}><ArrowRightLeft size={16}/>Transfer</button>}
+      </div>
+    </div>
+    {order.rounds.map((batch, index) => <Round batch={batch} key={batch.id} number={index+1} order={order} actions={actions}
+      permissions={permissions} zone={restaurant.time_zone}/>)}
+    <div className="bill-foot">
+      <div className="pair"><strong>Bill total</strong><strong>{format(order.total)}</strong></div>
+      <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
+    </div>
+    {transfer && <Transfer order={order} actions={actions} tables={data.tables} close={() => show(false)} />}
+  </>;
+}
+
+export function SearchField({ value, onChange, placeholder = "Bill, table or seat" }) {
+  return <div className="pos-search"><Search size={17}/><input type="search" aria-label={placeholder} placeholder={placeholder}
+    value={value} onChange={e => onChange(e.target.value)}/></div>;
+}
+
+export function Billing({ data, selected, select, actions, live }) {
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState(live ? "In service" : "All");
+  const money = useMoney();
+  const orders = data.orders.filter(o => {
+    const query = search.toLowerCase().trim();
+    return (tab === "All" || (tab === "In service" && !payable(o)) ||
+      (tab === "Payable" && payable(o)) || (tab === "Partial" && o.payment_status === "partial") ||
+      (tab === "New" && submitted(o))) && ("#" + o.id + " " + seatLabel(o) + " " + o.waiter).toLowerCase().includes(query);
+  });
+  const current = selected ? orders.find(o => o.id === selected) : orders[0];
+  const pick = value => { select(null); setTab(value); };
+  const methods = data.restaurant.payment_methods;
+  return <div className={"workspace-pos " + (selected && current ? "has-bill " : "") + (live ? "live" : "")}>
+    <section className="box queue">
+      <div className="queue-top">
+        <div className="pair"><h2>{live ? "Live orders" : "Open bills"}</h2><span className="count">{orders.length}</span></div>
+        <SearchField value={search} onChange={v => { select(null); setSearch(v); }}/>
+        <div className="segments">{(live ? ["In service","New","All"] : ["All","Payable","Partial"]).map(t =>
+          <button key={t} aria-pressed={tab === t} onClick={() => pick(t)}>{t}</button>)}</div>
+      </div>
+      <div className="scroll-list">{orders.map(o => <button key={o.id} className="ticket" aria-pressed={current?.id === o.id}
+        onClick={() => select(o.id)}>
+        <div className="pair"><strong>{seatLabel(o)}</strong><small>#{o.id}</small></div>
+        <div className="pair"><Status order={o}/><strong>{money(o.outstanding)}</strong></div>
+        <small><Clock3 size={13}/> {new Date(o.opened_at).toLocaleTimeString(undefined, { timeZone: data.restaurant.time_zone,
+          timeStyle: "short" })} · {o.rounds.length} round{o.rounds.length === 1 ? "" : "s"}</small>
+      </button>)}
+      {!orders.length && <p className="empty-pos">No matching bills.</p>}</div>
+    </section>
+    {current ? <>
+      <section className="box detail">
+        <button className="back-bills" onClick={() => select(null)}><ChevronLeft size={16}/>All bills</button>
+        <Details key={current.id} order={current} actions={actions} data={data}/>
+      </section>
+      <section className="box checkout">
+        <h2>Payment</h2>
+        {!data.permissions.collect ? <p className="empty-pos">Collection requires manager permission.</p> :
+          !payable(current) ? <p className="empty-pos">Serve or cancel every round before collecting payment.</p> :
+          !methods.length ? <p className="empty-pos">No payment methods enabled.</p> :
+          <CollectionForm key={[current.id,current.outstanding,current.rounds.at(-1).id,...methods,
+            data.restaurant.partial_payments,data.restaurant.split_payments].join("-")}
+            order={current} others={data.orders.filter(o => o.id !== current.id && payable(o))}
+            settings={data.restaurant} busy={actions.busy || !!actions.pending.length} record={actions.collect}/>}
+      </section>
+    </> : <div className="box empty-pos">Select an open bill to see its details.</div>}
+  </div>;
+}

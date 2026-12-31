@@ -71,11 +71,11 @@ function VerifiedMenu({ code, onScan, onChoose }) {
   return (
     <main className="empty">
       {result?.error ? <>
-        <h1>Couldn’t open this seat</h1>
+        <h1>Couldn’t open this menu</h1>
         <p className="small" role="alert">{result.error}</p>
         <button onClick={() => { setResult(null); setAttempt(value => value + 1) }}>Try again</button>
-      </> : <p role="status">Checking your seat…</p>}
-      <button onClick={onScan}>Scan seat QR</button>
+      </> : <p role="status">Opening menu…</p>}
+      <button onClick={onScan}>Scan table QR</button>
     </main>
   )
 }

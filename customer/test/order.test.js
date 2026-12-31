@@ -5,7 +5,7 @@ import { readMenuCode, resolveSeat } from '../src/seat.js'
 const origin = 'https://menu.example'
 const code = 'b5d73c36-e90a-4bb4-b1b7-fb65a80860b8'
 
-test('the scanner accepts only this menu’s seat codes', () => {
+test('the scanner accepts only this menu’s codes', () => {
   assert.deepEqual(readMenuCode(origin + '/?code=' + code.toUpperCase(), origin), { code })
   for (const link of [
     origin + '/',
@@ -18,7 +18,7 @@ test('the scanner accepts only this menu’s seat codes', () => {
   ]) assert.equal(readMenuCode(link, origin), null)
 })
 
-test('locally generated seat QRs work from either loopback address on the same port', () => {
+test('locally generated table QRs work from either loopback address on the same port', () => {
   const localhost = 'http://localhost:5173'
   const ipv4 = 'http://127.0.0.1:5173'
   const ipv6 = 'http://[::1]:5173'
@@ -81,7 +81,7 @@ test('the table, seat and restaurant come from Django', async t => {
 
 test('a missing seat or unavailable API fails verification', async t => {
   const request = t.mock.method(globalThis, 'fetch', () => new Response(null, { status: 404 }))
-  await assert.rejects(resolveSeat(code), /seat QR is unavailable/i)
+  await assert.rejects(resolveSeat(code), /table QR is unavailable/i)
   request.mock.mockImplementation(() => new Response(null, { status: 502 }))
   await assert.rejects(resolveSeat(code), /restaurant server is unavailable/i)
   request.mock.mockImplementation(() => { throw new TypeError('Failed to fetch') })

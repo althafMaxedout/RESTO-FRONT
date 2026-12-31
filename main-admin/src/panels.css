@@ -1,0 +1,59 @@
+.drawer { position:fixed; margin:0 0 0 auto; height:100dvh; max-height:none; max-width:100%; width:584px; border-radius:0; animation:drawer-in 220ms ease; overflow:hidden }
+@keyframes drawer-in { from { transform:translateX(100%) } }
+.drawer[open],.drawer form { display:flex; flex-direction:column }
+.drawer form { flex:1; min-height:0 }
+.drawer-head,.drawer-foot { flex:none; padding:14px 26px; border-bottom:1px solid var(--line) }
+.drawer-head .icon { margin-right:-8px }
+.drawer-body { min-height:0; flex:1; overflow:auto; padding:24px 26px; overscroll-behavior:contain; overflow-wrap:anywhere }
+.drawer-body:focus { outline:0 }
+.drawer-foot { border:0; border-top:1px solid var(--line); justify-content:flex-end; padding-block:16px calc(16px + env(safe-area-inset-bottom)); background:var(--card) }
+.drawer form .drawer-foot { justify-content:space-between }
+.drawer-body p { font-size:13px; margin-top:4px }
+.drawer-body .notice { margin-bottom:16px }
+.identity { gap:14px; margin-bottom:22px; align-items:flex-start }
+.identity .avatar { width:52px; height:52px; font-size:18px }
+.identity .row,.identity div>.badge { margin-top:10px }
+.info-card { overflow:hidden; margin-top:16px; box-shadow:none }
+.info-card>.between { min-height:46px; padding:7px 18px; background:var(--subtle); border-bottom:1px solid var(--line) }
+.info-card dl { display:grid; gap:12px; padding:16px 18px }
+.info-card dl>div { display:grid; grid-template-columns:37% minmax(0,1fr); gap:10px; align-items:baseline }
+.info-card dt { font-size:13px }
+.info-card dd { font-size:13.5px; font-weight:510 }
+.stepper { list-style:none; display:flex; padding:18px 12px; margin:0; background:var(--subtle); border-bottom:1px solid var(--line) }
+.stepper li { flex:1; position:relative; color:var(--muted) }
+.stepper li+li:before { content:""; width:calc(100% - 42px); top:15px; left:calc(-50% + 21px); height:2px; background:var(--line); position:absolute }
+.stepper button { width:100%; font-weight:530; font-size:12px; opacity:1 }
+.stepper button span { display:grid; place-content:center; margin:0 auto 6px; width:31px; height:31px; border-radius:50%; border:1px solid var(--line); background:var(--card); font-size:13px }
+.stepper .reached { color:var(--highlight) }
+.stepper .reached span,.stepper .reached:before { background:var(--primary); color:white; border-color:var(--primary) }
+.stepper [aria-current] span { box-shadow:0 0 0 4px #2563eb1c }
+.step-title { margin-bottom:22px }
+.step-title small { font-size:12px; font-weight:590; color:var(--highlight) }
+.step-title h2 { margin-top:5px; font-size:20px }
+.fields { display:flex; flex-direction:column; min-inline-size:0; gap:18px; border:0; padding:0 }
+.fields .identity,.fields .info-card { margin:0 }
+.fields>h3:not(:first-child) { border-top:1px solid var(--line); padding-top:20px; margin-top:4px }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:14px }
+.toggle { background:var(--subtle); padding:15px 16px; border-radius:11px; cursor:pointer; font-size:13.5px; font-weight:570 }
+.toggle small { display:block; margin-top:4px; font-weight:420 }
+.toggle input { appearance:none; cursor:pointer; border:0; margin:0; width:40px; height:23px; background:#718096; border-radius:20px; padding:3px; flex:none; transition:background var(--ease) }
+.toggle input:checked { background:var(--primary) }
+.toggle input:before { content:""; display:block; width:17px; height:17px; border-radius:50%; background:white; transition:transform var(--ease); box-shadow:0 1px 2px #0002 }
+.toggle input:checked:before { transform:translateX(17px) }
+@media(max-width:540px) {
+  .drawer-body,.drawer-head,.drawer-foot { padding-inline:17px }
+  .drawer-body { padding-block:18px }
+  .drawer-head { padding-block:8px }
+  .drawer>.drawer-foot .btn { width:100% }
+  .stepper button { font-size:0 }
+  .stepper button span { margin:0 auto }
+  .stepper { padding:12px }
+  .two { grid-template-columns:1fr }
+  .info-card dl,.info-card>.between { padding-inline:13px }
+  .info-card dt { font-size:12px }
+  .drawer-foot .btn { min-height:44px }
+}
+@media(max-height:520px) {
+  .stepper { display:none }
+  .drawer-head,.drawer-foot { padding-block:6px }
+}
