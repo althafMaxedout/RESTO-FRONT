@@ -1,0 +1,57 @@
+import { apiFetch } from "./api-fetch.js";
+function describe(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(describe).join(" ");
+  if (!value || typeof value !== "object") return "";
+  if (value.detail) return describe(value.detail);
+  return Object.entries(value).map(([key, detail]) =>
+    key.replaceAll("_", " ") + " · " + describe(detail)).join(" ");
+}
+
+export function createClient(storageKey) {
+  let token = sessionStorage.getItem(storageKey);
+  const listeners = new Set();
+
+  function save(value) {
+    token = value || null;
+    if (token) sessionStorage.setItem(storageKey, token);
+    else sessionStorage.removeItem(storageKey);
+  }
+
+  async function request(path, { method = "GET", payload, signal, authenticated = true } = {}) {
+    const headers = { Accept: "application/json" };
+    const requestToken = authenticated && token;
+    if (requestToken) headers.Authorization = "Token " + requestToken;
+    if (payload !== undefined) headers["Content-Type"] = "application/json";
+    let response;
+    try {
+      response = await apiFetch("/api/" + path, {
+        method, signal, headers,
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+      throw new Error("Unable to connect to the restaurant server.");
+    }
+    const json = response.headers.get("Content-Type")?.includes("application/json");
+    const body = json ? await response.json() : null;
+    if (!response.ok) {
+      if (response.status === 401 && requestToken && token === requestToken) {
+        save(null);
+        listeners.forEach(listener => listener("Your session ended. Sign in again."));
+      }
+      throw new Error(describe(body) || "The server returned HTTP " + response.status + ".");
+    }
+    if (response.status !== 204 && !json) throw new Error("The API returned an unexpected response.");
+    return body;
+  }
+
+  return {
+    request, save,
+    hasSession: () => Boolean(token),
+    onExpired(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}

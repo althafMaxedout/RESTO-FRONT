@@ -1,0 +1,127 @@
+.menu-surface {
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.45 "Geist Variable", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  --tint: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  --hairline: color-mix(in srgb, var(--ink) 10%, transparent);
+  --elevation: 0 3px 8px color-mix(in srgb, var(--ink) 3%, transparent),
+      0 12px 28px color-mix(in srgb, var(--primary) 4%, transparent);
+}
+.menu-surface :is(h1, h2, .menu-brand) {
+  font-family: var(--heading);
+  letter-spacing: -.04em;
+  color: var(--ink);
+  line-height: 1.12;
+  font-weight: 720;
+}
+.menu-brand { display: flex; align-items: center; gap: 12px; min-width: 0; margin-right: auto; font-size: 24px; }
+.menu-brand :is(img, .brand-initial) { flex: none; width: 46px; height: 46px; object-fit: contain; border-radius: 15px; background: white; }
+.menu-brand .brand-initial {
+  display: grid; place-items: center; background: var(--primary); color: var(--on-primary);
+  font-size: 25px; text-transform: uppercase; font-weight: 750;
+}
+
+/* Same cover on a narrow editor preview, phone and wide customer screen. */
+.menu-banner {
+  position: relative; isolation: isolate; container-type: inline-size;
+  display: flex; align-items: center; width: 100%; border-radius: 24px; overflow: hidden;
+  background: var(--primary); color: var(--on-primary);
+  --drawing: color-mix(in srgb, var(--primary) 44%, #10131d);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.menu-banner::before {
+  content: ""; position: absolute; z-index: -1; right: -3%; bottom: -76%;
+  width: min(66%, 380px); aspect-ratio: 1; border-radius: 50%;
+  background: currentColor; opacity: .075;
+}
+.menu-banner::after {
+  content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 20px;
+  background: repeating-conic-gradient(currentColor 0 25%, transparent 0 50%) 0 0 / 20px 20px;
+  opacity: .13;
+}
+.menu-banner-copy {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; justify-items: start; gap: 9px; width: 54%;
+  padding: 24px 0 34px clamp(17px, 6cqi, 50px); min-height: clamp(152px, 43cqi, 220px);
+}
+.menu-banner .service-label {
+  display: flex; gap: 9px; align-items: center; font-family: "Geist Variable", sans-serif;
+  font-size: clamp(10px, 2.9cqi, 12px); font-weight: 650; letter-spacing: .19em; text-transform: uppercase;
+}
+.service-label::after { content: ""; height: 1px; width: 28px; background: currentColor; opacity: .65; }
+.menu-surface .menu-banner :is(h1,h2) {
+  color: inherit; margin: 0; font-weight: 740; font-size: clamp(29px, 10cqi, 65px);
+  line-height: 1; letter-spacing: -.045em; text-wrap: balance; max-width: 100%;
+}
+.menu-surface .menu-banner[data-long] :is(h1,h2) { font-size: clamp(23px, 7.6cqi, 48px); line-height: 1.04; }
+.menu-flourish { width: min(70%, 100px); height: 10px; color: #ffcf67; }
+.menu-banner .menu-illustration { position: absolute; right: 1.5%; bottom: -1px; width: min(47%, 263px); }
+.menu-banner[data-long] .menu-banner-copy { width: 58%; }
+.menu-banner[data-long] .menu-illustration { max-width: 39%; }
+@container (max-width: 500px) {
+  .menu-banner[data-long] .menu-banner-copy { width: 100%; padding-right: 16px; padding-bottom: 100px; }
+  .menu-banner[data-long] .menu-illustration { width: 132px; max-height: 106px; }
+}
+@container (min-width: 650px) {
+  .menu-banner-copy { width: calc(100% - 320px); }
+  .menu-banner .menu-illustration { right: 6%; }
+}
+.menu-surface .live-products {
+  display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 295px), 1fr));
+}
+.menu-surface .live-product {
+  display: flex; flex-direction: column; min-width: 0; background: var(--surface);
+  border-radius: 21px; border: 1px solid var(--hairline); overflow: hidden; box-shadow: var(--elevation);
+}
+.menu-surface .live-product > img {
+  width: 100%; aspect-ratio: 1.92; display: block; object-fit: cover; background: var(--tint);
+}
+.menu-surface .live-product > img[hidden] { display: none; }
+.menu-surface[data-layout="cards"] .live-product > img { max-height: 216px; }
+.menu-surface .live-product-body { display: flex; flex-direction: column; flex: 1; padding: 18px 19px; min-width: 0; }
+.dish-labels, .dish-name { display: flex; flex-wrap: wrap; gap: 7px 12px; align-items: center; }
+.dish-labels:empty { display: none; }
+.dish-category {
+  color: var(--forest); font-size: 11px; font-weight: 680; letter-spacing: .12em; text-transform: uppercase;
+}
+.dish-pick { color: var(--forest); font-size: 12px; font-weight: 600; }
+.dish-name { justify-content: space-between; margin-top: 6px; }
+.menu-surface .live-product h2 { margin: 0; font-size: 23px; line-height: 1.15; }
+.diet-label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); font-weight: 500; }
+.diet-label i {
+  color: #209652; width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid;
+  display: grid; place-items: center; background: white;
+}
+.diet-label i::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.diet-label .diet-nonveg { color: #b13420; }
+.diet-label .diet-egg { color: #c46d0d; }
+.menu-surface .live-product p { margin: 7px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.menu-surface .live-product-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  margin-top: auto; gap: 8px; font-size: 15px;
+}
+.menu-surface .live-product-body::after { content: ""; flex: 1; min-height: 17px; }
+.menu-surface .live-product-body .live-product-footer { order: 1; border-top: 1px dashed var(--line); padding-top: 14px; }
+.dish-price { font-size: 19px; font-weight: 690; letter-spacing: -.03em; }
+.menu-surface .live-product-footer :is(button, .preview-add) {
+  border-radius: 13px; padding: 9px 16px; font-weight: 650; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  color: var(--on-primary); background: var(--primary); box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.menu-surface .live-product-footer > button::after, .preview-add::after {
+  content: ""; width: 13px; height: 13px;
+  background: linear-gradient(currentColor 0 0) 50% / 100% 2px no-repeat,
+    linear-gradient(currentColor 0 0) 50% / 2px 100% no-repeat;
+}
+.menu-surface .live-product-footer .live-quantity { background: var(--primary); color: var(--on-primary); border-radius: 13px; gap: 5px; }
+.menu-surface .live-product-footer .live-quantity button { box-shadow: none; background: transparent; font-size: 21px; }
+.menu-surface[data-layout="list"] .live-products { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.menu-surface[data-layout="list"] .live-product { flex-direction: row-reverse; align-items: flex-start; }
+.menu-surface[data-layout="list"] .live-product > img {
+  flex: none; width: min(26%, 130px); aspect-ratio: 1; margin: 15px 15px 15px 0; border-radius: 14px;
+}
+.menu-surface[data-layout="list"] .live-product-body { padding: 15px; }
+.menu-surface[data-layout="list"] .live-product h2 { font-size: 21px; }
+.menu-surface[data-layout="list"] .live-product-body::after { min-height: 11px; }
+.menu-surface[data-layout="list"] .live-product-body .live-product-footer { padding-top: 0; border: none; }
+.menu-surface[data-layout="list"] .live-product:has(.menu-choices[open]) > img { display: none; }

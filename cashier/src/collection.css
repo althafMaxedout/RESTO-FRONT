@@ -1,0 +1,5 @@
+.collection, .collection fieldset { display:grid; gap:12px; min-width:0; margin-top:12px; border:0; padding:0; }
+.collection summary { cursor:pointer; font-weight:600; padding:10px 0; }
+.collection .include-bill { display:flex; align-items:center; gap:10px; padding:8px 0; }
+.collection .include-bill input { width:20px; height:20px; }
+.collection input, .collection select { max-width:100%; }

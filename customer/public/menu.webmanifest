@@ -1,0 +1,16 @@
+{
+  "name": "Restaurant menu",
+  "short_name": "Restaurant menu",
+  "description": "Scan your seat QR to view the menu and order at your restaurant.",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./?launch=app",
+  "display": "fullscreen",
+  "background_color": "#fffdf8",
+  "theme_color": "#134c39",
+  "icons": [
+    { "src": "chai-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "chai-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "chai-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

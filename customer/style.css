@@ -1,0 +1,177 @@
+:root {
+  --forest: #134c39;
+  --leaf: #166045;
+  --ink: #202d27;
+  --muted: #656b63;
+  --paper: #fffdf8;
+  --line: #e6e5dc;
+  font: 16px/1.4 "Segoe UI", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+/* One-finger panning stays native. Only editable controls allow a selection. */
+html, body, #root, dialog, button, summary, input, textarea, select {
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+#root, #root *, dialog {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#root :is(input, textarea, [contenteditable="true"]) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+#root img { -webkit-user-drag: none; pointer-events: none; }
+@media (any-pointer: coarse) {
+  #root :is(input, textarea, select) { font-size: max(16px, 1rem); }
+}
+button, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0; font-weight: 650 }
+button, .location, .brand, .top, .panel-head, .notice {
+  display: flex; align-items: center; gap: 9px;
+}
+button { justify-content: center; transition: background .15s, color .15s, transform .15s }
+button:active { transform: scale(.97) }
+:focus-visible { outline: 3px solid #cb8629; outline-offset: 3px }
+[hidden] { display: none !important }
+.symbols, .sr-only { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%) }
+.icon { width: 20px; height: 20px; flex: none; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round }
+.wrap { width: min(1184px, 91%); margin-inline: auto }
+header { background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3 }
+header { padding-top: env(safe-area-inset-top, 0px) }
+.screen-mode { flex: none; min-width: 40px; height: 44px; color: var(--forest); font-size: 15px; border-radius: 22px }
+.screen-message { position: absolute; top: calc(100% + 8px); right: 16px; width: min(350px, calc(100% - 32px)); padding: 14px 16px; background: var(--forest); color: white; border-radius: 14px; font-size: 15px; line-height: 1.45; box-shadow: 0 5px 20px #112c2040 }
+.fullscreen-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px }
+.menu-screen-controls { justify-content: flex-end; padding-top: 8px }
+.fullscreen-action { min-height: 44px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 22px; background: white; color: var(--forest); font-size: 15px }
+.fullscreen-action .icon { width: 17px; height: 17px }
+.screen-message-inline { position: static; flex-basis: 100%; width: auto; max-width: 440px; text-align: left }
+.scanner-screen-controls { width: 100%; justify-content: center }
+.scanner .scanner-screen-controls .install-menu { margin: 0 }
+.scanner .scanner-screen-controls .install-menu button { min-height: 44px; padding: 7px 10px }
+.scanner .scanner-screen-controls .install-menu p { margin: 4px auto 8px }
+.install-menu { margin: 0 auto 20px; max-width: 440px; font-size: 15px }
+.install-menu button, .scan-photo { padding: 12px 16px; margin: 0 auto; color: var(--forest); text-decoration: underline; text-underline-offset: 4px }
+.install-menu p { line-height: 1.55; padding: 4px 12px }
+.scanner { width: min(410px, 90%); margin: 0 auto; display: flex; flex-direction: column; align-items: center; min-height: 100dvh; text-align: center; padding: max(24px, env(safe-area-inset-top)) 0 max(20px, env(safe-area-inset-bottom)) }
+/* Entry and recovery screens are neutral until Django verifies the QR. */
+#root > :is(.scanner, .empty) {
+  font: 15px/1.45 "Geist Variable", system-ui, sans-serif;
+  color: var(--ink);
+}
+#root > .empty { max-width: 440px; margin: auto; padding: max(70px, 14dvh) 22px 20px; }
+#root > .empty button, .scanner .checkout { min-height: 50px; border-radius: 14px; width: 100%; font-size: 15px; }
+#root > .empty button + button { margin-top: 0; background: transparent; color: var(--forest); }
+#root > :is(.scanner, .empty) h1 { font: 690 24px/1.2 "Geist Variable", system-ui, sans-serif; letter-spacing: -.035em; }
+.scanner .brand {
+  margin: clamp(24px, 8dvh, 84px) 0 28px;
+  font: 670 18px/1.2 "Geist Variable", system-ui, sans-serif; letter-spacing: -.03em;
+}
+.scanner .brand .icon { width: 42px; height: 42px; border-radius: 13px; padding: 8px; stroke-width: 1.6; background: var(--forest); color: white; }
+
+.scanner .scan-photo, .scanner .install-menu button { text-decoration: none; }
+.scanner .scan-photo { margin-top: 6px; }
+.scanner-screen-controls { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+.scanner .fullscreen-action { background: transparent; border: none; }
+.scanner .camera-mode { font-size: 13px; font-weight: 480; }
+
+.scan-preview { width: 100%; height: clamp(180px, 32dvh, 305px); margin: 0 0 20px; position: relative; overflow: hidden; background: var(--line); border-radius: 24px; display: grid; place-items: center }
+.scan-preview video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--forest) }
+.frame { height: 76%; aspect-ratio: 1; position: relative; border: 3px solid white; border-radius: 16px; box-shadow: 0 0 0 400px #071b1680 }
+.scanner p { margin: 10px 0 22px; color: var(--muted); max-width: 31ch }
+.scanner .scan-notice { color: #8b361c; margin: 8px auto 14px; background: #fff0e8; border-radius: 12px; padding: 12px }
+.scan-photo { min-height: 48px }
+@media (orientation: landscape) {
+  body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px) }
+}
+.top { height: 80px; gap: 24px }
+.brand, h1, h2 { font-family: Georgia, Cambria, "Times New Roman", serif; letter-spacing: -.045em; line-height: 1.08; color: #123e30 }
+.brand { margin-right: auto; font-size: 30px; font-weight: 700; gap: 12px }
+.brand svg { width: 44px }
+.location, .panel-head .seat { font-size: 15px; font-weight: 600; color: var(--forest) }
+.location .icon { width: 22px; height: 22px }
+.seat span { display: inline-block; color: #819687; margin-inline: 4px }
+.eyebrow { font-size: 12px; text-transform: uppercase; letter-spacing: .145em; font-weight: 800; gap: 8px; color: #764510 }
+h1 { margin: 8px 0 6px; font-size: clamp(40px, 4.3vw, 62px) }
+h2 { font-size: 36px }
+.checkout { width: 100%; padding: 0 20px; border-radius: 16px; color: #fff; background: var(--forest); font-size: 16px; min-height: 56px; font-weight: 650 }
+dialog { width: min(480px, 95%); max-width: 100%; max-height: 90dvh; border: 0; padding: 0; border-radius: 24px; color: var(--ink); background: var(--paper); box-shadow: 0 16px 90px #061c1438 }
+dialog[open] { display: flex; flex-direction: column }
+dialog::backdrop { background: #071b16a3; backdrop-filter: blur(3px) }
+body:has(dialog[open]) { overflow: hidden }
+.panel-head, #panel-actions { padding: 22px 24px }
+.panel-head { justify-content: space-between; border-bottom: 1px solid var(--line) }
+.panel-head h2 { font-size: 30px; margin-bottom: 6px }
+.panel-head .seat { font-size: 14px; color: var(--muted) }
+.dismiss { width: 40px; height: 40px; background: white; border: 1px solid var(--line); border-radius: 50% }
+#panel-content { padding: 0 24px; overflow-y: auto; overscroll-behavior:contain }
+#panel-actions { border-top: 1px solid var(--line); padding-top: 15px; padding-bottom: max(18px, env(safe-area-inset-bottom)) }
+#panel-actions:empty { display:none }
+#panel-actions p { margin-top: 10px; text-align: center; font-size: 13px }
+.notes { display:block; margin:10px 0 19px; font-size: 15px; font-weight: 600 }
+textarea { background: #fff; width: 100%; min-height: 72px; resize: vertical; padding: 12px; margin-top: 8px; border-radius: 12px; border: 1px solid #d7dbd4; font-size: 16px; font-weight: 400 }
+.notice { padding: 12px; font-weight: 600; color: var(--forest); background: #e3f3e7; border-radius: 12px; margin-top: 16px; font-size: 14px }
+.notice .icon { padding: 3px; border-radius: 50%; background: var(--leaf); color:white; stroke-width: 2.7 }
+.feedback-link { color: var(--forest); margin: 6px auto 0; min-height: 44px; font-size: 15px }
+.feedback-link:hover { text-decoration: underline; text-underline-offset: 4px }
+#feedback-form { padding: 22px 0 16px }
+#feedback-form fieldset { border: 0; padding: 0; margin: 0 0 22px; min-width: 0; text-align: center }
+#feedback-form legend { margin: auto; font-size: 18px; font-weight: 650 }
+.rating { display: flex; justify-content: center; margin: 10px 0 4px }
+.rating label { width: 52px; height: 48px; display: grid; place-items: center; cursor: pointer; border-radius: 12px }
+.rating .icon { width: 36px; height: 36px; stroke-width: 1.45; color: #83887d }
+.rating .selected .icon { color: #a86108; fill: #ffc554 }
+.rating label:has(:focus-visible) { outline: 3px solid var(--forest) }
+@media(hover:hover) {
+  .rating label:hover { background: #fff0cb }
+}
+.rating-label { font-weight: 600; color: var(--leaf); font-size: 14px }
+#feedback-form .notes { margin: 0 }
+.char-count { float: right; font-weight: 400 }
+.checkout:disabled { background: #e3e8e2; color: #56645a; cursor: default }
+.feedback-confirm { padding-bottom: 20px }
+.feedback-confirm p { margin-top: 12px }
+.feedback-confirm, #panel-actions p { overflow-wrap: anywhere }
+#panel-actions .feedback-error { color: #8b361c; margin: 0 0 12px; font-size: 14px }
+.empty { display: grid; gap: 8px; justify-items: center; text-align:center; grid-column: 1/-1; padding: 40px 10px }
+.empty button { margin-top: 14px; padding: 12px 20px; background: var(--forest); color: white; border-radius: 22px }
+
+.small { font-size: 14px; color: var(--muted) }
+
+@media (hover: hover) {
+  .checkout:not(:disabled):hover { background: #0c3929 }
+}
+
+@media (max-width: 700px) {
+  .wrap { width: calc(100% - 32px) }
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    height: auto;
+    min-height: 64px;
+    padding-block: 10px;
+  }
+  .top .brand { font-size: 22px }
+  .top .location { grid-column: 1; grid-row: 2; font-size: 13px }
+  .top .location .icon { display: none }
+  .top > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    background: white;
+  }
+  h1 { font-size: clamp(30px, 8vw, 40px) }
+  dialog { width: 100%; border-radius: 24px 24px 0 0; margin: auto 0 0; max-height: 93dvh }
+  .panel-head, #panel-actions { padding-inline: 18px }
+  .panel-head h2 { font-size: 27px }
+  #panel-content { padding-inline: 18px }
+}

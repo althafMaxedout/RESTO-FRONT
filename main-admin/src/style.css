@@ -1,0 +1,7 @@
+.platform { --accent: #26498a; --accent-hover: #183674; --tint: #dfe9fc; min-height: 100dvh; }
+.platform .directory td:first-child { min-width: 155px; }
+.platform .directory td:nth-child(2) { min-width: 170px; }
+.platform .directory td:last-child { min-width: 200px; }
+.platform .directory .panel-head strong { font-size: 1.03rem; }
+.platform .directory .panel-head span { color: var(--muted); font-size: .9rem; }
+.platform .dialog-note { color: var(--muted); font-size: .9rem; }

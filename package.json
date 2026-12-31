@@ -1,0 +1,19 @@
+{
+  "name": "restaurant-frontends",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "main-admin",
+    "restaurant-admin",
+    "cashier",
+    "customer"
+  ],
+  "scripts": {
+    "dev:main-admin": "npm run dev --workspace main-admin",
+    "dev:restaurant-admin": "npm run dev --workspace restaurant-admin",
+    "dev:cashier": "npm run dev --workspace cashier",
+    "dev:customer": "npm run dev --workspace customer",
+    "build": "npm run build --workspaces --if-present",
+    "test": "node --test shared/api.test.js && npm run test --workspaces --if-present"
+  }
+}
