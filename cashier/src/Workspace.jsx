@@ -114,7 +114,8 @@ export function LiveOrders({ data, selected, select, actions }) {
   const money = useMoney();
   const query = search.toLowerCase().trim();
   const filters = {
-    All: () => true, New: submitted, Payable: payable, Partial: o => o.payment_status === "partial",
+    All: () => true, New: submitted, "In service": o => !payable(o),
+    Payable: payable, Partial: o => o.payment_status === "partial",
   };
   const orders = data.orders.filter(o => filters[tab](o) &&
     ("#" + o.id + " " + seatLabel(o) + " " + o.waiter).toLowerCase().includes(query));
@@ -158,7 +159,11 @@ export function LiveOrders({ data, selected, select, actions }) {
       <section className="box checkout">
         <h2>Payment · #{current.id}</h2>
         {!data.permissions.collect ? <p className="empty-pos">Collection requires manager permission.</p> :
-          !payable(current) ? <p className="empty-pos">Serve or cancel every round before collecting payment.</p> :
+          !payable(current) ? <div className="awaiting-service">
+            <div className="pair"><span>Outstanding</span><strong>{money(current.outstanding)}</strong></div>
+            <div className="row"><Clock3 size={17}/>Waiting for service</div>
+            <p>Serve or cancel every round before collecting payment.</p>
+          </div> :
           !methods.length ? <p className="empty-pos">No payment methods enabled.</p> :
           <CollectionForm key={[current.id,current.outstanding,current.rounds.at(-1).id,...methods,
             data.restaurant.partial_payments,data.restaurant.split_payments].join("-")}

@@ -72,6 +72,15 @@
 .ticket-items { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--muted); font-size:13px; font-weight:500 }
 .queue .segments button { font-size:12px; padding-inline:2px; gap:3px; flex:auto }
 .queue .segments { flex-wrap:wrap }
+.queue .segments button { white-space:nowrap; padding-inline:5px }
+.queue { container-type:inline-size }
+@container(max-width:320px) {
+  .queue .segments button { flex:1 1 27% }
+}
+.awaiting-service { padding:6px 16px 16px; color:var(--muted); font-size:13px }
+.awaiting-service .pair { border-bottom:1px dashed var(--border); padding-bottom:14px; color:var(--ink); font-weight:600 }
+.awaiting-service strong { font-size:1.35rem; color:var(--accent) }
+.awaiting-service .row { margin:16px 0 6px; color:var(--ink); font-weight:640; font-size:14px }
 .empty-pos { display:grid; justify-items:center; align-content:center; text-align:center; padding:36px 16px; gap:9px; color:var(--muted) }
 .empty-pos strong { color:var(--ink); font-size:1.1rem }
 .preferences { max-width:640px; display:grid; gap:17px }
