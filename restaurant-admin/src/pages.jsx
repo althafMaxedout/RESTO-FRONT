@@ -32,7 +32,8 @@ function Cashiers({ data, edit, ...pagination }) {
       fullName(cashier) || "—",
       <Pill state={cashier.is_active ? "good" : ""}>{cashier.is_active ? "Active" : "Disabled"}</Pill>,
       <span>Tables &amp; seats {cashier.can_view_tables ? "on" : "off"}
-        <span className="subtext">Menu changes {cashier.can_add_products ? "on" : "off"}</span></span>,
+        <span className="subtext">Menu changes {cashier.can_add_products ? "on" : "off"}</span>
+        <span className="subtext">Add items to bills {cashier.can_add_items ? "on" : "off"}</span></span>,
       <Button className="secondary small" onClick={() => edit(cashierEditor(cashier))}>Edit</Button>,
     ],
   }));

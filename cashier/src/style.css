@@ -37,7 +37,7 @@
 .pos-header .mobile-menu,.register .back-bills { display:none }
 .operator { display:flex; align-items:center; gap:9px; border-left:1px solid var(--border); margin-left:8px; padding-left:15px; font-weight:650 }
 .operator>span { max-width:155px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.operator>b,.glyph,.table-num { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#def6ed; color:#046848; flex-shrink:0 }
+.operator>b { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#def6ed; color:#046848; flex-shrink:0 }
 .operator>b { border-radius:50% }
 .connection,.tag,.count { font-size:.8rem; display:inline-flex; align-items:center; gap:5px; background:#eef2f7; color:#48586a; font-weight:620; border-radius:40px; padding:4px 9px; text-transform:capitalize }
 .connection { padding:6px 10px; margin-right:7px }
@@ -53,30 +53,29 @@
 .pos-content { flex:1; padding:20px 22px; min-height:0; overflow:auto }
 .pos-content.fixed { overflow:hidden; padding:14px }
 .box { background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:0 2px 4px #23324804; min-width:0; overflow-wrap:anywhere }
-.metrics { display:grid; gap:12px; grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:16px }
-.metrics .metric { display:flex; align-items:center; justify-content:start; text-align:left; gap:12px; padding:16px 13px }
-.metric small { font-weight:570; font-size:.86rem }
-.metric strong { display:block; font-size:1.8rem; letter-spacing:-.04em; margin-top:5px }
-.glyph { width:40px; height:40px }
-.dash-grid { display:grid; gap:16px; grid-template-columns:minmax(0,1.65fr) minmax(290px,1fr); align-items:start }
-.latest>.pair,.ready,.shortcuts-pos,.drawer,.ledger,.preferences { padding:16px 18px }
-.link { border:0; color:var(--accent); padding:5px }
-.cashier .latest-row { display:grid; grid-template-columns:38px 1fr auto minmax(80px,.45fr) 16px; width:100%; text-align:left; gap:12px; padding:15px 18px; border-radius:0; border:0; border-top:1px solid var(--border) }
-.latest-row small { margin-top:6px }
-.latest-row>b { text-align:right; font-size:1.05rem }
-.table-num { background:#eff3f7; color:#43546d; font-weight:700 }
-.shortcuts-pos>div { margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:10px }
-.shortcuts-pos button { min-height:53px; padding:8px 6px }
-.drawer,.ready { margin-top:16px }
-.drawer>strong { display:block; font-size:1.9rem; letter-spacing:-.04em; margin:6px 0 14px; color:var(--accent) }
-.drawer .pair,.ready .pair,.payment-line { padding-block:11px; border-top:1px solid var(--border) }
-.drawer .pair span { display:flex; align-items:center; gap:8px; color:var(--muted) }
-.ready h2,.ledger h2 { margin-bottom:10px }
+.ledger,.preferences { padding:16px 18px }
+.ledger h2 { margin-bottom:10px }
+.payment-line { padding-block:11px; border-top:1px solid var(--border) }
+.day-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; padding:16px 20px; margin-bottom:18px }
+.day-summary strong { display:block; color:var(--accent); font-size:1.22rem; margin-top:4px }
+.day-summary small { display:flex; gap:6px; align-items:center }
+.day-summary>div+div { padding-left:14px; border-left:1px solid var(--border) }
+.history-mode { width:min(330px,100%); margin-bottom:14px }
+.history-mode button { white-space:nowrap }
+.catalog-head { margin-bottom:14px }
+.catalog-head h2 { margin:0 }
+.catalog-head .pos-search { flex:1 1 180px; max-width:460px }
+.product-form { display:grid; gap:14px }
+.product-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.no-bill { grid-column:span 2 }
+.new-count { background:#b54816; color:white; padding:1px 5px; border-radius:10px; font-size:11px }
+.ticket-items { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:var(--muted); font-size:13px; font-weight:500 }
+.queue .segments button { font-size:12px; padding-inline:2px; gap:3px; flex:auto }
+.queue .segments { flex-wrap:wrap }
 .empty-pos { display:grid; justify-items:center; align-content:center; text-align:center; padding:36px 16px; gap:9px; color:var(--muted) }
 .empty-pos strong { color:var(--ink); font-size:1.1rem }
-.latest .empty-pos { min-height:230px; border-top:1px solid var(--border) }
 .preferences { max-width:640px; display:grid; gap:17px }
-.preferences p,.ready>p,.ledger>p { color:var(--muted) }
+.preferences p,.ledger>p { color:var(--muted) }
 .table-tools { margin-bottom:16px }
 .table-tools .pos-search { flex:1 1 240px }
 .table-tools .segments { flex:0 1 180px }
@@ -145,14 +144,12 @@
   .register { grid-template-columns:68px minmax(0,1fr) }
   .rail :is(button span,.brand div,i,.collapse) { display:none }
   .rail button { justify-content:center }
-  .metrics .metric { align-items:start; flex-direction:column; gap:6px }
 }
 @media(max-width:1120px) {
   .pos-content.fixed { padding:9px }
   .workspace-pos { gap:8px; grid-template-columns:minmax(218px,26fr) minmax(282px,40fr) minmax(270px,34fr) }
   .bill-title,.round,.bill-foot { padding:12px }
   .operator>span { max-width:90px }
-  .dash-grid { grid-template-columns:minmax(0,1.5fr) minmax(270px,1fr) }
 }
 @media(max-width:949px) {
   .register,.register.collapsed { grid-template-columns:minmax(0,1fr) }
@@ -165,14 +162,10 @@
   .heading { flex:1 }
   .operator span,.connection span { display:none }
   .pos-content { padding:13px }
-  .metrics { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .workspace-pos { grid-template-columns:minmax(0,1.1fr) minmax(275px,1fr) }
   .workspace-pos:not(.has-bill) { grid-template-columns:1fr }
   .workspace-pos:not(.has-bill)>:not(.queue),.workspace-pos.has-bill .queue { display:none }
   .register .back-bills { display:flex; margin:10px }
-  .dash-grid { grid-template-columns:minmax(0,1fr) }
-  .dash-grid aside { display:grid; gap:12px; grid-template-columns:1fr 1fr; align-items:start }
-  .drawer { margin-top:0 }
 }
 @media(max-width:620px) {
   .pos-content.fixed { overflow:auto }
@@ -190,17 +183,10 @@
   .pos-header button { width:34px }
   .pos-header .expand,.operator { display:none }
   .connection { padding:6px; margin-right:1px }
-  .metrics { gap:8px; grid-template-columns:1fr 1fr }
-  .metrics .metric { padding:11px; gap:8px }
-  .metrics .metric:last-child { grid-column:1/-1 }
-  .metric strong { font-size:1.45rem }
-  .metric small { font-size:.77rem }
-  .glyph { width:30px; height:32px }
-  .cashier .latest-row { grid-template-columns:1fr auto; gap:6px; padding:12px }
-  .latest-row .table-num,.latest-row svg { display:none }
-  .latest-row>b { text-align:left }
-  .dash-grid aside { display:block }
-  .drawer { margin-top:14px }
+  .day-summary { grid-template-columns:1fr 1fr; padding:12px }
+  .day-summary>div:nth-child(3) { padding-left:0; border:none }
+  .product-fields { grid-template-columns:1fr }
+  .catalog-head .pos-search { order:3; flex-basis:100% }
   .ledger .ledger-row { flex-wrap:wrap; gap:10px; justify-content:flex-start }
   .ledger .ledger-row>svg { display:none }
   .ledger .payment-line { min-width:155px }
