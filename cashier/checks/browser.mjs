@@ -21,6 +21,7 @@ const orders = tables.map(({ number }) => ({ id:number, table:number, service_ta
     items:[{ id:1, name:"Coffee", quantity:1, unit_price:"125.00", line_total:"125.00", addons:[], settled_quantity:0 }] }] }));
 const errors = [];
 let sends = 0;
+let offline = false;
 let tablesEnabled = true, menuEnabled = false, itemsEnabled = false;
 let tableReads = 0, added = 0;
 await context.route("**/*", async route => {
@@ -33,6 +34,8 @@ await context.route("**/*", async route => {
     if (!file.startsWith(dist+sep) || !existsSync(file)) return route.fulfill({status:404});
     return route.fulfill({path:file});
   }
+  // Intercepted responses can otherwise make the register look online during the disconnect test.
+  if (offline) return route.abort("internetdisconnected");
   const json = body => route.fulfill({json: body});
   const list = results => json({count:results.length,next:null,previous:null,results});
   if (path === "/api/me/") return json({user,restaurant:shop});
@@ -173,8 +176,10 @@ try {
       await btn("Stop if missing").click();
       await page.getByText(/Request stopped/).waitFor();
       assert.equal(sends,1);
+      offline = true;
       await context.setOffline(true);
-      await page.getByText(/Data may be stale/).waitFor();
+      await page.getByText(/Data may be stale/).waitFor({timeout: 11000});
+      offline = false;
       await context.setOffline(false);
       await page.getByText("Online", { exact:true }).waitFor();
       assert.equal(sends,1);
