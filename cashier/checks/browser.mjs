@@ -156,10 +156,16 @@ try {
     await btn("Pay for one more Coffee").click();
     assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
     await btn("Close split and reset to full bill").click();
+    const received = page.getByLabel("Cash received", {exact:true});
+    for (const amount of ["1500", "205.50", "150"]) {
+      await received.fill(amount);
+      await received.blur();
+      assert.equal(await received.inputValue(), amount);
+    }
     await btn("Exact").click();
     await btn("Clear input").click();
     await btn("+200").click();
-    assert.match(await page.locator(".change strong").innerText(),/75/);
+    assert.equal(await page.locator(".change strong").innerText(),new Intl.NumberFormat(undefined, {style:"currency",currency:shop.currency,minimumFractionDigits:0}).format(75));
     const pay = page.locator(".collect-footer button");
     await pay.scrollIntoViewIfNeeded();
     const bounds = await pay.boundingBox();

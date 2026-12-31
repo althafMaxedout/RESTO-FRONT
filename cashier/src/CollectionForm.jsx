@@ -24,19 +24,26 @@ function Upi({ order }) {
 }
 
 function CashInput({ value, set, amount, money }) {
-  const [editing, edit] = useState(false);
-  const display = !editing && value && !value.endsWith(".") ? money(minor(value)) : value;
+  // Keep the input numeric and stable across focus changes. Format only the readout.
+  const display = value && !value.endsWith(".") ? money(minor(value)) : value;
+  const change = money(Math.max(0, minor(value) - amount));
   const put = next => { if (/^\d{0,12}(\.\d{0,2})?$/.test(next)) set(next); };
   return <div className="cash-pad">
-    <label className="cash-entry">Cash received<input inputMode="decimal" aria-label="Cash received" value={display} onFocus={() => edit(true)} onBlur={() => edit(false)}
-      placeholder={money(0)} onChange={e => put(e.target.value)} required /></label>
+    <label className="cash-entry">Cash received
+      <span className="received-field">
+        <input inputMode="decimal" aria-label="Cash received" value={value}
+          placeholder={money(0)} onChange={e => put(e.target.value)} required />
+        {value && <span aria-hidden="true" className="received-value"
+          style={{fontSize: "min(2.44vw + 6px, " + 135 / Math.max(display.length, 4) + "cqw)"}}>{display}</span>}
+      </span>
+    </label>
     <div className="keypad">
       <div className="keys">
         {["1","2","3","4","5","6","7","8","9","⌫","0","."].map(k =>
           <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
             onClick={() => put(k === "⌫" ? value.slice(0,-1) : value + k)}>{k === "⌫" ? <Delete size={23} /> : k}</button>)}
       </div>
-      <div className="change" aria-live="polite"><span>Change</span><strong>{money(Math.max(0, minor(value) - amount))}</strong></div>
+      <div className="change" aria-live="polite"><span>Change</span><strong style={{fontSize:"clamp(13px, " + 155 / Math.max(change.length, 6) + "cqw, 72px)"}}>{change}</strong></div>
     </div>
     <div className="quick">
       <button type="button" onClick={() => set(decimal(amount))}>Exact</button>

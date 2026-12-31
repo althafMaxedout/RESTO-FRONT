@@ -212,9 +212,10 @@
 .summary-heading h3 { font-size:clamp(17px,1.62vw,33px); font-weight:530; letter-spacing:-.035em; }
 .summary-heading .tag { font-size:clamp(12px,.83vw,17px); }
 .round { display: grid; gap: clamp(7px,.58vw,13px); margin-bottom:.76vw; }
+.round:last-child { margin-bottom:0; }
 .round-info { font-size:clamp(12px,1vw,17px); color:var(--muted); }
 .round.cancelled .line { color:var(--muted); text-decoration:line-through; }
-.line { display:flex; align-items:center; min-height:clamp(68px,6.5vw,126px); gap:clamp(8px,1vw,18px);
+.line { display:flex; align-items:center; min-height:clamp(68px,6.28vw,126px); gap:clamp(8px,1vw,18px);
   padding:clamp(6px,.48vw,10px) .92vw; background:var(--tile); border:var(--rim); border-radius:var(--round);
   font-size:var(--font); }
 .dish { border-radius:50%; object-fit:cover; width:clamp(50px,5.26vw,106px); aspect-ratio:1; margin-left:-.3vw; flex:none; }
@@ -263,7 +264,6 @@
 }
 @media(max-width:1300px) {
   .pos-header { gap: 8px; padding-inline:12px; }
-  .rail button { white-space:nowrap; }
   .rail button { padding:6px .8vw; gap:.55vw; }
   .tools { gap:0; }
   .register .rail:has(button:nth-child(5)) button:last-child { font-size:0; gap:0; min-width:40px; }

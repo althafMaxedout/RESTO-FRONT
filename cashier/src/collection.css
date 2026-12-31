@@ -44,13 +44,20 @@
   font-weight:460; font-size:clamp(23px,2.44vw,48px); text-align:right; line-height:1;
   padding:4px 1.2vw; min-height:clamp(47px,7.3vh,86px); letter-spacing:-.04em;
 }
+.received-field { display:grid; position:relative; min-width:0; container-type:inline-size; }
+.received-field input:not(:focus):not(:placeholder-shown) { color:transparent; }
+.received-field:focus-within .received-value { display:none; }
+.received-value {
+  position:absolute; inset:0 1.2vw; pointer-events:none; display:flex; justify-content:flex-end; align-items:center;
+  letter-spacing:-.045em; font-weight:460; line-height:1; white-space:nowrap;
+}
 .keypad { flex:1; display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:clamp(8px,.85vw,18px); }
 .keys { grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(4,minmax(42px,1fr)); gap:clamp(5px,.43vw,9px); }
 .register .keys button { padding:0; font-size:clamp(21px,2vw,42px); font-weight:480; border-radius:calc(.83 * var(--round)); }
 .keys svg { width:1em; height:1em; }
 .change { background:var(--lilac); display:flex; flex-direction:column; justify-content:center; gap:1.05vw;
   padding:.6vw 1vw; font-size:clamp(17px,1.61vw,31px); container-type:inline-size; }
-.register .change strong { font-size:clamp(26px,26cqw,72px); font-weight:410; line-height:1.1; letter-spacing:-.055em; }
+.register .change strong { font-weight:410; line-height:1.1; letter-spacing:-.055em; }
 .quick { grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
 .register .quick button { min-height:35px; padding:4px 0; font-size:clamp(13px,.98vw,20px); }
 .register .methods button:not([aria-pressed=true]):hover:enabled,
