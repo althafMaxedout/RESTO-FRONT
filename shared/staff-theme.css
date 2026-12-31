@@ -1,0 +1,45 @@
+:root { color-scheme: light; }
+:root button.staff-theme {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
+:root :is(.staff-brand,.signin-brand) .staff-theme {
+  margin-left: auto;
+  background: var(--paper, var(--surface));
+  border-color: var(--line, var(--border));
+}
+:root button.staff-theme:hover:enabled { background: var(--soft, var(--tint)); color: var(--accent-dark, var(--accent)); }
+@media screen {
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --night-bg: #0e1624;
+    --night-panel: #182234;
+    --night-raised: #212f44;
+    --night-field: #111b2b;
+    --night-line: #304057;
+    --night-outline: #475973;
+    --night-text: #f0f4fb;
+    --night-muted: #abbcd1;
+    --night-success: #77e3b8;
+    --night-success-bg: #123d35;
+    --night-warning: #ffd290;
+    --night-warning-bg: #43301e;
+    --night-error: #ffabba;
+    --night-error-bg: #482434;
+    color: var(--night-text);
+    background: var(--night-bg);
+  }
+  :root[data-theme=dark] button.staff-theme { color: #ffd58d; }
+  :root[data-theme=dark] :focus-visible { outline-color: #93c5fd; }
+  :root[data-theme=dark] :is(input,textarea)::placeholder { color: #93a6bf; opacity: 1; }
+  :root[data-theme=dark] dialog::backdrop { background: #030814b3; }
+}

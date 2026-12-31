@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 import { useEffect, useState } from "react";
 import {
   ClipboardList, Layers, Sliders, PanelLeft, ArrowUpRight, ChartColumn, ChevronDown, ChevronRight, Ellipsis, LayoutDashboard,
@@ -119,6 +120,7 @@ export function Navigation({ route, restaurant, user, logout, signingOut, edit, 
             {restaurant.open_now ? "Ordering open" : "Ordering paused"}
           </Pill>
         </a>
+        <ThemeToggle />
         <button className="account" aria-label="Account menu" onClick={() => setOverlay("account")}>
           {account}<ChevronDown size={16} />
         </button>

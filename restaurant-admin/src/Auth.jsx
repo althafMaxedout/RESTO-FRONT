@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 import { useState } from "react";
 import { api, errorMessage, setToken } from "./api.js";
 import { Button, Field } from "./ui.jsx";
@@ -65,7 +66,7 @@ function SignInForm({ reason, authenticated }) {
 export default function Auth({ restore, reason, authenticated }) {
   return (
     <section className="signin" id="signin" aria-label="Restaurant admin access">
-      <div className="signin-brand"><img src="/app-192.png" alt="" width="40" height="40" />Restaurant admin</div>
+      <div className="signin-brand"><img src="/app-192.png" alt="" width="40" height="40" />Restaurant admin<ThemeToggle /></div>
       {restore
         ? <p className="signin-loading" role="status">Checking your session…</p>
         : <SignInForm reason={reason} authenticated={authenticated} />}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, children }) {
+export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, loginAction = null, children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(client.hasSession);
   const [message, setMessage] = useState("");
@@ -68,7 +68,7 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
   return (
     <div className={className}>
       <main className="staff-access">
-        <div className="staff-brand"><strong>{initials}</strong><span>{title}</span></div>
+        <div className="staff-brand"><strong>{initials}</strong><span>{title}</span>{loginAction}</div>
         <section className="staff-login">
           <h1>Sign in</h1>
           <p>{hint}</p>

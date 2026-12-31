@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 import { useEffect, useState } from "react";
 import { Armchair, Bell, Check, ChevronLeft, ChevronRight, CircleAlert, CloudOff, Download, Fullscreen,
   History as HistoryIcon, LockKeyhole, LogOut, Menu, MonitorCog, PackagePlus, RefreshCw, Utensils, Wifi, X } from "lucide-react";
@@ -88,6 +89,7 @@ function Register({ user, signOut }) {
           <span className={"connection " + (sync.error ? "lost" : "")} title={sync.error || "Server connection"}>
             {sync.error ? <CloudOff size={16}/> : <Wifi size={16}/>}<span>{sync.error ? "Disconnected" : data ? "Online" : "Connecting"}</span>
           </span>
+          <ThemeToggle/>
           <button aria-label="Refresh" title="Refresh" onClick={sync.refresh}><RefreshCw size={18}/></button>
           {document.fullscreenEnabled && <button className="expand" title="Full screen" aria-label="Full screen" onClick={async () => {
             try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
@@ -142,7 +144,7 @@ function Register({ user, signOut }) {
 }
 
 export default function App() {
-  return <StaffGate client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
+  return <StaffGate loginAction={<ThemeToggle/>} client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
     hint="Use the cashier account set up by your restaurant admin." allowEmail>
     {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
       <Register user={user} signOut={signOut}/>
