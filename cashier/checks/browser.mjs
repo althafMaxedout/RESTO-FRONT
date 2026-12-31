@@ -83,8 +83,13 @@ try {
       await page.getByRole("button", {name: "Use light theme"}).click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
     }
-    assert.match(await page.locator(".ticket").first().innerText(),/Table 3/);
-    assert.equal(await page.locator(".rail button[aria-label=Billing],.rail button[aria-label=Payments]").count(),0);
+    assert.match(await page.locator(".ticket").first().innerText(),/Table 03/);
+    assert.equal(await page.locator(".rail button[aria-label=Payments]").count(),0);
+    await page.getByRole("button", { name: "Billing", exact: true }).click();
+    await page.locator(".ticket").first().waitFor();
+    assert.equal(await page.locator(".ticket").count(), 2);
+    await page.getByRole("button", { name: "Live orders", exact: true }).click();
+    await page.locator(".ticket").first().waitFor();
     if (process.env.POS_CAPTURE && width === 1366) await page.screenshot({path:join(process.env.POS_CAPTURE,"dashboard.png")});
     if (width === 1366) {
       const registered = await page.evaluate(async () => {
@@ -146,10 +151,15 @@ try {
       const rect=await page.locator(".collect-footer button").boundingBox();
       assert(rect.y+rect.height<=height);
     }
+    await btn("Split bill").click();
+    await page.locator(".split-options select").selectOption("item");
+    await btn("Pay for one more Coffee").click();
+    assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
+    await btn("Close split and reset to full bill").click();
     await btn("Exact").click();
     await btn("Clear input").click();
     await btn("+200").click();
-    await page.locator(".cash-pad strong").getByText(/75\.00/).waitFor();
+    assert.match(await page.locator(".change strong").innerText(),/75/);
     const pay = page.locator(".collect-footer button");
     await pay.scrollIntoViewIfNeeded();
     const bounds = await pay.boundingBox();

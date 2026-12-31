@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Plus, Printer, Search, ArrowRightLeft, ChevronLeft, Clock3 } from "lucide-react";
+import { Plus, Printer, Search, ArrowRightLeft, ChevronLeft, ChevronRight, Clock3, ReceiptText, SlidersHorizontal, Copy, Banknote } from "lucide-react";
+import { TableIcon, useBillMoney } from "./BillUI.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
 import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
@@ -33,21 +34,31 @@ function Transfer({ order, actions, tables, close }) {
   </Modal>;
 }
 
-export function Round({ batch, number, order, actions, permissions, zone }) {
-  const money = useMoney();
+function ItemPhoto({ url }) {
+  const [failed, fail] = useState(false);
+  if (failed || !url || !/^(\/api\/images\/|https?:\/\/)/i.test(url)) return null;
+  return <img className="dish" alt="" src={url} referrerPolicy="no-referrer" loading="lazy" onError={() => fail(true)}/>;
+}
+
+export function Round({ batch, number, order, actions, permissions, zone, money }) {
   const next = steps[batch.status];
   const [reason, set] = useState(null);
   function update(status, note = "") {
     actions.change("orders/" + order.id + "/rounds/" + batch.id + "/", "PATCH", { status, reason: note });
   }
   return <section className={"round " + batch.status}>
-    <div className="pair"><strong>Round {number}</strong><span className={"tag " + (next ? "amber" : "")}>{batch.status}</span></div>
-    <small>{dateTime(batch.created_at, zone)}</small>
+    {(order.rounds.length > 1 || batch.status !== "served") && <div className="pair round-info">
+      <span>Round {number} · {dateTime(batch.created_at, zone)}</span>
+      <span className={"tag " + (next ? "amber" : "")}>{batch.status}</span>
+    </div>}
     {batch.items.map(line => <div className="line" key={line.id}>
-      <b>{line.quantity}×</b><div><strong>{line.name} {line.variant_name}</strong>
+      <ItemPhoto url={line.image_url} key={line.image_url}/>
+      <div className="dish-name"><strong>{line.name} {line.variant_name}</strong>
         {line.addons.map((a,i) => <small key={i}>+ {a.quantity} × {a.name}</small>)}
         <small>{money(line.unit_price)} each{line.settled_quantity > 0 && " · " + line.settled_quantity + " paid"}</small>
-      </div><strong>{money(line.line_total)}</strong>
+      </div>
+      <span className="quantity" aria-label={"Quantity " + line.quantity}>× {line.quantity}</span>
+      <strong className="line-amount">{money(line.line_total)}</strong>
     </div>)}
     {batch.note && <p className="note">{batch.note}</p>}
     {batch.reason && <p>Cancelled · {batch.reason}</p>}
@@ -74,29 +85,40 @@ export function PaymentTrail({ payments, zone }) {
   </div>);
 }
 
-export function Details({ order, data, actions }) {
+export function Details({ order, data, actions, splitAction = null, splitActive = false }) {
   const [transfer, show] = useState(false);
   const [adding, add] = useState(false);
-  const format = useMoney();
   const { restaurant, permissions } = data;
+  const format = useBillMoney(restaurant.currency);
   const canAdd = order.status === "open" && permissions.add_items;
   const canPrint = order.status !== "cancelled" && (permissions.reprint || !order.events.some(e => e.action === "receipt"));
+  const canTransfer = order.status === "open" && permissions.view_tables && permissions.transfer;
   return <>
     <div className="bill-title">
-      <div className="pair"><h2>{seatLabel(order)}</h2><Status order={order} /></div>
-      <small>Bill #{order.id} · {dateTime(order.opened_at, restaurant.time_zone)} {order.waiter && " · " + order.waiter}</small>
-      <div className="row">
-        {canAdd && <button disabled={actions.busy || !!actions.pending.length} onClick={() => add(true)}><Plus size={16}/>Add items</button>}
-        {canPrint && <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={16}/>{order.status === "paid" ? "Receipt" : "Print bill"}</button>}
-        {order.status === "open" && permissions.view_tables && permissions.transfer &&
-          <button disabled={actions.busy} onClick={() => show(true)}><ArrowRightLeft size={16}/>Transfer</button>}
+      <span className="symbol"><TableIcon size={32}/></span>
+      <div className="location">
+        <h2>Table {String(order.table).padStart(2,"0")}</h2>
+        <small>Seat {order.seat_number} · Bill #{order.id}{order.waiter && " · " + order.waiter}</small>
       </div>
+      {canAdd && <button className="add-items" aria-label="Add items" title="Add items"
+        disabled={actions.busy || !!actions.pending.length} onClick={() => add(true)}><Plus size={18}/><span>Add items</span></button>}
+      {canTransfer && <button className="move" title="Transfer bill" aria-label="Transfer" disabled={actions.busy}
+        onClick={() => show(true)}><ArrowRightLeft size={18}/></button>}
     </div>
-    {order.rounds.map((batch, index) => <Round batch={batch} key={batch.id} number={index+1} order={order} actions={actions}
-      permissions={permissions} zone={restaurant.time_zone}/>)}
-    <div className="bill-foot">
-      <div className="pair"><strong>Bill total</strong><strong>{format(order.total)}</strong></div>
+    <div className="pair summary-heading"><h3>Order summary</h3><Status order={order}/></div>
+    <div className="bill-lines">
+      {order.rounds.map((batch, index) => <Round batch={batch} key={batch.id} number={index+1} order={order} actions={actions}
+        permissions={permissions} zone={restaurant.time_zone} money={format}/>)}
       <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
+    </div>
+    <div className="bill-foot">
+      <div className="pair grand-total"><span>Total</span><strong>{format(order.total)}</strong></div>
+      {(splitAction || canPrint) && <div className="bill-actions">
+        {splitAction && <button onClick={splitAction} aria-expanded={splitActive} disabled={actions.busy}>
+          <Copy size={20}/>Split bill</button>}
+        {canPrint && <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={20}/>
+          {order.status === "paid" ? "Receipt" : "Print bill"}</button>}
+      </div>}
     </div>
     {adding && canAdd && <BillItems order={order} data={data} actions={actions} close={()=>add(false)}/>}
     {transfer && permissions.view_tables && permissions.transfer && <Transfer order={order} actions={actions} tables={data.tables} close={() => show(false)} />}
@@ -108,17 +130,18 @@ export function SearchField({ value, onChange, placeholder = "Bill, table or sea
     value={value} onChange={e => onChange(e.target.value)}/></div>;
 }
 
-export function LiveOrders({ data, selected, select, actions }) {
+export function LiveOrders({ data, selected, select, actions, billing }) {
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState("All");
-  const money = useMoney();
+  const [tab, setTab] = useState(billing ? "Payable" : "All");
+  const [splitFor, split] = useState(null);
+  const money = useBillMoney(data.restaurant.currency);
   const query = search.toLowerCase().trim();
   const filters = {
     All: () => true, New: submitted, "In service": o => !payable(o),
     Payable: payable, Partial: o => o.payment_status === "partial",
   };
   const orders = data.orders.filter(o => filters[tab](o) &&
-    ("#" + o.id + " " + seatLabel(o) + " " + o.waiter).toLowerCase().includes(query));
+    ("#" + o.id + " " + seatLabel(o) + " Table " + String(o.table).padStart(2,"0") + " " + (o.waiter || "")).toLowerCase().includes(query));
   orders.sort((a,b) => Number(submitted(b)) - Number(submitted(a)) || b.rounds.at(-1)?.id - a.rounds.at(-1)?.id);
   // Keep the bill being worked on pinned when a new order moves to the top.
   const [preview, pin] = useState(null);
@@ -130,34 +153,49 @@ export function LiveOrders({ data, selected, select, actions }) {
   function reset() { select(null); pin(null); }
   const methods = data.restaurant.payment_methods;
   const newCount = data.orders.filter(submitted).length;
+  const canCollect = current && data.permissions.collect && payable(current) && methods.length > 0;
+  const others = canCollect ? data.orders.filter(o => o.id !== current.id && payable(o)) : [];
+  const canSplit = canCollect && (data.restaurant.partial_payments ||
+    (data.restaurant.split_payments && others.length > 0));
+  const splitActive = canSplit && splitFor === current.id;
   return <div className={"workspace-pos" + (selected != null && current?.id === selected ? " has-bill" : "")}>
     <section className="box queue">
       <div className="queue-top">
-        <div className="pair"><h2>Open bills</h2><span className="count">{data.orders.length}</span></div>
-        <SearchField value={search} onChange={v => { reset(); setSearch(v); }}/>
-        <div className="segments" aria-label="Order filters">{Object.keys(filters).map(t =>
-          <button key={t} aria-label={t} aria-pressed={tab === t} onClick={() => {reset();setTab(t);setSearch("");}}>
-            {t}{t === "New" && newCount > 0 && <span className="new-count">{newCount}</span>}</button>)}</div>
+        <div className="queue-label">
+          <span className="symbol"><ReceiptText size={23}/></span><h2>Open bills</h2>
+          {!billing && <label className={"filter-picker" + (tab === "All" ? "" : " active")}>
+            <SlidersHorizontal size={18}/>{tab !== "All" && <span>{tab}</span>}
+            <select value={tab} aria-label="Order filters" onChange={e => { reset(); setTab(e.target.value); setSearch(""); }}>
+              {Object.keys(filters).map(t => <option key={t} value={t}>{t}{t === "New" && newCount ? " (" + newCount + ")" : ""}</option>)}
+            </select>
+          </label>}
+        </div>
+        <SearchField value={search} onChange={v => { reset(); setSearch(v); }} placeholder="Search table, seat or bill"/>
       </div>
       <div className="scroll-list">{orders.map(o => <button key={o.id} className="ticket" aria-pressed={current?.id === o.id}
-        onClick={() => select(o.id)}>
-        <div className="pair"><strong>{seatLabel(o)}</strong><small>#{o.id}</small></div>
-        <div className="pair"><Status order={o}/><strong>{money(o.outstanding)}</strong></div>
-        {submitted(o) && <span className="ticket-items">{o.rounds.filter(r => r.status === "submitted")
-          .flatMap(r => r.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}
-        <small><Clock3 size={13}/> {new Date(o.opened_at).toLocaleTimeString(undefined, { timeZone: data.restaurant.time_zone,
-          timeStyle: "short" })} · {o.rounds.length} round{o.rounds.length === 1 ? "" : "s"}</small>
+        onClick={() => select(o.id)} title={seatLabel(o) + " · Bill #" + o.id + " · " + dateTime(o.opened_at, data.restaurant.time_zone)}>
+        <span className="symbol"><TableIcon/></span>
+        <span className="bill-id"><strong>Table {String(o.table).padStart(2,"0")}</strong>
+          <small>Seat {o.seat_number} · #{o.id}</small></span>
+        <strong className="ticket-total">{money(o.outstanding)}</strong><ChevronRight size={18}/>
+        {(!payable(o) || o.payment_status === "partial") && <span className="ticket-state">
+          <Status order={o}/>
+          {submitted(o) && <span className="ticket-items">{o.rounds.filter(r => r.status === "submitted")
+            .flatMap(r => r.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}
+        </span>}
       </button>)}
       {!orders.length && <div className="empty-pos">{!data.orders.length ? "Waiting for new orders" :
-        <><strong>No matching bills</strong><button onClick={() => { reset();setSearch("");setTab("All"); }}>Show all bills</button></>}</div>}</div>
+        billing && !search ? <strong>No bills ready for payment</strong> :
+        <><strong>No matching bills</strong><button onClick={() => { reset();setSearch("");setTab(billing ? "Payable" : "All"); }}>Clear filters</button></>}</div>}</div>
     </section>
     {current ? <>
       <section className="box detail">
         <button className="back-bills" onClick={() => select(null)}><ChevronLeft size={16}/>All bills</button>
-        <Details key={current.id} order={current} actions={actions} data={data}/>
+        <Details key={current.id} order={current} actions={actions} data={data}
+          splitActive={splitActive} splitAction={canSplit ? () => split(current.id) : null}/>
       </section>
       <section className="box checkout">
-        <h2>Payment · #{current.id}</h2>
+        {!canCollect && <h2 className="payment-heading"><span className="symbol"><Banknote size={24}/></span>Payment</h2>}
         {!data.permissions.collect ? <p className="empty-pos">Collection requires manager permission.</p> :
           !payable(current) ? <div className="awaiting-service">
             <div className="pair"><span>Outstanding</span><strong>{money(current.outstanding)}</strong></div>
@@ -167,11 +205,11 @@ export function LiveOrders({ data, selected, select, actions }) {
           !methods.length ? <p className="empty-pos">No payment methods enabled.</p> :
           <CollectionForm key={[current.id,current.outstanding,current.rounds.at(-1).id,...methods,
             data.restaurant.partial_payments,data.restaurant.split_payments].join("-")}
-            order={current} others={data.orders.filter(o => o.id !== current.id && payable(o))}
+            order={current} others={others} splitActive={splitActive} closeSplit={() => split(null)}
             settings={data.restaurant} busy={actions.busy || !!actions.pending.length} record={actions.collect}/>}
       </section>
     </> : <div className="box empty-pos no-bill"><Clock3 size={27}/>
-      {data.orders.length ? "Choose a different filter to see your bills." :
+      {data.orders.length ? (billing ? "Serve all rounds in Orders before collecting payment." : "Choose a different filter to see your bills.") :
         <><strong>No active bills</strong>New QR orders will appear here automatically.</>}
     </div>}
   </div>;

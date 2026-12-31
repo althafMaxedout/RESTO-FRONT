@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./collection.css";
-import { Banknote, QrCode, CreditCard, Layers, Delete } from "lucide-react";
+import { Banknote, Send, CreditCard, Layers, Delete, CircleCheck, X, Minus, Plus } from "lucide-react";
 import { client } from "./register.js";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { minor, decimal, shareFor } from "./money.js";
 
-import { useMoney } from "../../shared/Currency.jsx";
+import { useBillMoney } from "./BillUI.jsx";
 
-const methodsUI = { cash: [Banknote, "Cash"], upi: [QrCode, "UPI"], card: [CreditCard, "Card"], mixed: [Layers, "Mixed"] };
+const methodsUI = { cash: [Banknote, "Cash"], upi: [Send, "UPI"], card: [CreditCard, "Card"], mixed: [Layers, "Mixed"] };
 
 function Upi({ order }) {
   const [qr, set] = useState(null);
@@ -26,24 +26,33 @@ function Upi({ order }) {
 function CashInput({ value, set, amount, money }) {
   const put = next => { if (/^\d{0,12}(\.\d{0,2})?$/.test(next)) set(next); };
   return <div className="cash-pad">
-    <div className="pair"><label>Cash received<input inputMode="decimal" aria-label="Cash received" value={value}
-      placeholder="0.00" onChange={e => put(e.target.value)} required /></label>
-      <div><small>Change</small><strong>{money(Math.max(0, minor(value) - amount))}</strong></div></div>
-    <div className="keys quick">
+    <label className="cash-entry">Cash received<input inputMode="decimal" aria-label="Cash received" value={value}
+      placeholder={money(0)} onChange={e => put(e.target.value)} required /></label>
+    <div className="keypad">
+      <div className="keys">
+        {["1","2","3","4","5","6","7","8","9","⌫","0","."].map(k =>
+          <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
+            onClick={() => put(k === "⌫" ? value.slice(0,-1) : value + k)}>{k === "⌫" ? <Delete size={23} /> : k}</button>)}
+      </div>
+      <div className="change" aria-live="polite"><span>Change</span><strong>{money(Math.max(0, minor(value) - amount))}</strong></div>
+    </div>
+    <div className="quick">
       <button type="button" onClick={() => set(decimal(amount))}>Exact</button>
       {[100, 200, 500].map(n => <button key={n} type="button" onClick={() => put(decimal((minor(value) || 0) + n * 100))}>+{n}</button>)}
+      <button type="button" aria-label="Clear input" onClick={() => set("")}>Clear</button>
     </div>
-    <div className="keys">
-      {["1","2","3","4","5","6","7","8","9",".","0","⌫"].map(k =>
-        <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
-          onClick={() => put(k === "⌫" ? value.slice(0,-1) : value + k)}>{k === "⌫" ? <Delete size={18} /> : k}</button>)}
-    </div>
-    <button type="button" className="clear-input" onClick={() => set("")}>Clear input</button>
   </div>;
 }
 
-export default function CollectionForm({ order, others, settings, busy, record }) {
-  const format = useMoney();
+export default function CollectionForm({ order, others, settings, busy, record, splitActive, closeSplit }) {
+  const format = useBillMoney(settings.currency);
+  const options = useRef(null);
+  useEffect(() => {
+    if (splitActive) {
+      options.current?.scrollIntoView({ block: "nearest" });
+      options.current?.querySelector("select,summary")?.focus({preventScroll:true});
+    }
+  }, [splitActive]);
   const money = n => format(decimal(n));
   const [selected, setSelected] = useState([]);
   const [mode, setMode] = useState("full");
@@ -85,16 +94,24 @@ export default function CollectionForm({ order, others, settings, busy, record }
     return { ...p, reference: refs[p.method]?.trim(), ...card };
   }) };
   const signature = JSON.stringify(payload);
+  const [MethodIcon, methodName] = methodsUI[method];
   return <form className="collection" onSubmit={e => {
     e.preventDefault();
     if (!busy && canSubmit && !review) setReview(signature);
   }}>
     <div className="checkout-body">
-      <div className="pair"><span>Subtotal</span><b>{format(order.total)}</b></div>
-      <div className="pair"><span>Already paid</span><b>{format(order.collected)}</b></div>
-      <div className="pair due"><span>Outstanding</span><strong>{money(due)}</strong></div>
+      <h2 className="payment-heading"><span className="symbol"><MethodIcon size={25}/></span>{methodName} payment</h2>
+      {minor(order.collected) > 0 && <div className="pair paid-before">
+        <span>Bill {format(order.total)}</span><span>Paid {format(order.collected)}</span></div>}
+      <div className="pair due"><span>Amount due</span><strong>{money(due)}</strong></div>
     <fieldset disabled={busy}>
-      {(settings.partial_payments || settings.split_payments) &&
+      {splitActive && <div className="split-options" ref={options}>
+      <div className="pair"><b>Split bill</b>
+        <button type="button" aria-label="Close split and reset to full bill" onClick={() => {
+          setMode("full"); setSelected([]); setItems({}); setCash(""); setParts({}); closeSplit();
+        }}><X size={16}/></button>
+      </div>
+      {enabled("partial_payments") &&
       <label>Collect<select value={mode} onChange={e => setMode(e.target.value)}>
         <option value="full">Full balance</option>
         {enabled("partial_payments") && <option value="amount">Partial amount</option>}
@@ -107,10 +124,20 @@ export default function CollectionForm({ order, others, settings, busy, record }
       {mode === "equal" && <label>People still to pay<input type="number" min="2" max={Math.min(due, 100)}
         value={split} onChange={e => setSplit(Number(e.target.value))} required />
         <small>Collect this share now. Divide the remaining balance among the remaining people next.</small></label>}
-      {mode === "item" && lines.filter(i => i.quantity > i.settled_quantity).map(i => <label key={i.id}>
-        {i.name} {i.variant_name} {i.addons.map(a => " + " + a.quantity + " × " + a.name)} · {format(i.unit_price)}
-        <input type="number" min="0" max={i.quantity - i.settled_quantity} value={items[i.id] || 0}
-          onChange={e => setItems({ ...items, [i.id]: Number(e.target.value) })} /></label>)}
+      {mode === "item" && lines.filter(i => i.quantity > i.settled_quantity).map(i => {
+        const count = items[i.id] || 0;
+        const limit = i.quantity - i.settled_quantity;
+        return <div key={i.id} className="pair split-item">
+          <span>{i.name} {i.variant_name} {i.addons.map(a => " + " + a.quantity + " × " + a.name)} · {format(i.unit_price)}</span>
+          <div className="row">
+            <button type="button" aria-label={"Pay for one fewer " + i.name} disabled={!count}
+              onClick={() => setItems({...items,[i.id]:count - 1})}><Minus size={15}/></button>
+            <span>{count} / {limit}</span>
+            <button type="button" aria-label={"Pay for one more " + i.name} disabled={count >= limit}
+              onClick={() => setItems({...items,[i.id]:count + 1})}><Plus size={15}/></button>
+          </div>
+        </div>;
+      })}
       {mode === "full" && enabled("split_payments") && others.length > 0 && <details>
         <summary>Combine served bills</summary>
         {group.length > 0 && <button type="button" onClick={() => setSelected(group.map(o => o.id))}>Include served bills for table {order.service_table} and joined tables</button>}
@@ -120,9 +147,11 @@ export default function CollectionForm({ order, others, settings, busy, record }
             onChange={e => setSelected(e.target.checked ? [...selected, o.id] : selected.filter(id => id !== o.id))} />
           #{o.id} · Table {o.table} · Seat {o.seat_number} · {format(o.outstanding)}</label>)}
       </details>}
+      <div className="pair"><span>Collect now</span><b>{money(total)}</b></div>
+      </div>}
       <div className="methods">{[...methods, ...(enabled("split_payments") && methods.length > 1 ? ["mixed"] : [])].map(k => {
         const [Icon, name] = methodsUI[k];
-        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={18}/>{name}</button>;
+        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={20}/>{name}{k === method && <CircleCheck size={19} className="checked"/>}</button>;
       })}</div>
       {method === "mixed" && <>{methods.map(k => <label key={k}>{k.toUpperCase()}
         <input type="number" min="0" step=".01" value={parts[k] ?? ""} onChange={e => setParts({ ...parts, [k]: e.target.value })} />
@@ -143,7 +172,9 @@ export default function CollectionForm({ order, others, settings, busy, record }
       </div>)}
     </fieldset></div>
     <div className="collect-footer">
-      <button className="primary" disabled={busy || !canSubmit}>Collect {money(total)}</button>
+      <button className="primary" disabled={busy || !canSubmit}>
+        <CircleCheck size={22}/>{splitActive ? "Confirm " + money(total) : "Confirm payment"}
+      </button>
     </div>
     {review && <Modal title="Confirm payment" close={() => setReview(null)} busy={false}>
       {review !== signature ? <p role="alert">The bill changed. Close and review the current amounts.</p> : <>
