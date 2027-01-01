@@ -54,7 +54,8 @@
   gap:var(--gap); margin-top:var(--gap);
 }
 .history-fields:where(:not(:has(select[name=status]))) { grid-template-columns:repeat(3,1fr) repeat(2,1.4fr); }
-.history-reset { display:flex; justify-content:flex-end; margin-top:var(--gap); }
+.history-reset { display:flex; align-items:center; gap:var(--gap); justify-content:flex-end; margin-top:var(--gap); }
+.history-reset small { flex:1; font-size:.94em; }
 .register .history-reset button[type=reset] {
   padding:0 6px; border:none; background:none; box-shadow:none; text-decoration:underline; min-height:30px;
 }
@@ -79,14 +80,11 @@
 .history-status { justify-self:start; background:var(--subtle); padding:.36em .78em; border-radius:100px; font-weight:540; }
 .history-row strong { text-align:right; font-weight:660; font-size:1.12em; }
 .history-row .history-chevron { width:1em; color:var(--muted); }
-.register .history-row.allocation { grid-template-columns:auto minmax(5em,.25fr) minmax(0,1fr) auto; }
-.history-row .payment-line { font-size:inherit; padding:0; border:0; }
 .history-pages { font-size:var(--small); }
 @media (max-width: 999px) {
   .history-fields:not([hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .history-row .history-icon { display:none; }
   .register button.history-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(4.5em,.6fr) auto; gap:10px; }
-  .register .history-row.allocation { grid-template-columns:auto minmax(0,1fr) auto; }
 }
 @media (max-width: 760px) {
   .history { --small:clamp(14px,3.6vw,16px); }
@@ -111,14 +109,11 @@
     gap:4px 7px; padding:13px 12px;
   }
   .history-row .history-location { grid-area:1 / 1 / 3; }
-  .history-row time { grid-area:3 / 1 / 4 / 3; }
+  .history-row .history-when { grid-area:3 / 1 / 4 / 3; }
   .history-row time svg { display:none; }
   .history-row > strong { grid-area:1 / 2; }
   .history-row .history-status { grid-area:2 / 2; justify-self:end; font-size:13px; padding:5px 7px; }
   .history-row .history-chevron { grid-area:1 / 3 / 4; }
-  .register .history-row.allocation { grid-template-columns:minmax(0,1fr) auto; }
-  .allocation .history-chevron { grid-area:1 / 2 / 3; }
-  .allocation .payment-line { grid-area:2 / 1; }
   .history-pages button { padding-inline:8px; }
 }
 @media (max-width: 380px) {
@@ -126,7 +121,7 @@
   .collections small svg { display:none; }
   .history-fields label:has(input[type=date]) { grid-column:span 2; }
   .history-row .history-chevron { display:none; }
-  .history-row .history-status { font-size:12px; }
+  .history-row .history-status { max-width:8em; font-size:12px; }
   .history-pages { gap:4px; }
   .history-pages button { gap:3px; }
 }

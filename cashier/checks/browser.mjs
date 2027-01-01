@@ -167,14 +167,39 @@ try {
       await click("Add product");
       await page.getByLabel("Product name").waitFor();
       await click("Close");
-      await click("History");
-      await click("Payment details");
-      await page.getByText("Payment allocations",{exact:true}).waitFor();
-      await click("Bills");
-      await page.getByText("Closed bills",{exact:true}).waitFor();
       tablesEnabled=true; menuEnabled=false;
       await refresh();
       await page.locator("button[aria-label='Tables & seats']").waitFor();
+    }
+    if (width === 1366 || width === 390) {
+      await btn("History").click();
+      await page.getByText("Closed bills",{exact:true}).waitFor();
+      await btn("Filters").click();
+      const fields = page.locator("#history-filters");
+      await fields.locator('[name=table]').fill("2");
+      await fields.locator('[name=seat]').fill("1");
+      await fields.locator('[name=status]').selectOption("cancelled");
+      await fit();
+      const applied = page.waitForRequest(request => {
+        const {pathname, searchParams} = new URL(request.url());
+        return pathname === "/api/orders/" && searchParams.get("status") === "cancelled";
+      });
+      await btn("Apply filters").click();
+      const { searchParams } = new URL((await applied).url());
+      assert.deepEqual(Object.fromEntries(searchParams),{page:"1",status:"cancelled",table:"2",seat:"1"});
+      assert.equal(await fields.isVisible(),false);
+      await btn("Clear search").click();
+      await btn("Filters").click();
+      assert.equal(await fields.locator('[name=table]').inputValue(),"");
+      assert.equal(await fields.locator('[name=status]').inputValue(),"paid");
+      await btn("Reset").click();
+      await btn("Payment details").click();
+      await page.getByText("Payment allocations",{exact:true}).waitFor();
+      await btn("Filters").click();
+      assert.equal(await fields.locator('[name=status]').count(),0);
+      await fit();
+      await btn("Bills").click();
+      await page.getByText("Closed bills",{exact:true}).waitFor();
     }
     await page.keyboard.press("F2");
     await page.locator(".table-face").first().click();

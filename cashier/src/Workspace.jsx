@@ -75,13 +75,19 @@ export function Round({ batch, number, order, actions, permissions, zone, money 
   </section>;
 }
 
-export function PaymentTrail({ payments, zone }) {
+export function PaymentNotes({ payment: p, money }) {
+  return <>
+    {p.received && <small>{p.tender_amount !== p.amount && "Combined "}Cash received {money(p.received)} · Change {money(p.change)}</small>}
+    {p.method !== "cash" && <small>Manually recorded {p.reference} {p.terminal && " · Terminal " + p.terminal}</small>}
+  </>;
+}
+
+function PaymentTrail({ payments, zone }) {
   const money = useMoney();
   return payments.map(p => <div className="payment-line" key={p.id}>
     <div className="pair"><b>{p.method.toUpperCase()} {p.card_type}</b><strong>{money(p.amount)}</strong></div>
     <small>Transaction #{p.collection} · {p.operator} · {dateTime(p.at, zone)}</small>
-    {p.received && <small>{p.tender_amount !== p.amount && "Combined "}Cash received {money(p.received)} · Change {money(p.change)}</small>}
-    {p.method !== "cash" && <small>Manually recorded {p.reference} {p.terminal && " · Terminal " + p.terminal}</small>}
+    <PaymentNotes payment={p} money={money}/>
   </div>);
 }
 

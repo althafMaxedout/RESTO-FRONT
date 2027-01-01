@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { client, amountLabel, dateTime } from "./register.js";
-import { Details, PaymentTrail } from "./Workspace.jsx";
+import { Details, PaymentNotes } from "./Workspace.jsx";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
 import { minor } from "./money.js";
 
@@ -37,10 +37,22 @@ function HistorySearch({ payments, query, apply }) {
   const bill = filters.get("bill");
   filters.delete("bill");
   if (filters.get("status") === "paid") filters.delete("status");
+  const summary = [
+    bill && "Bill #" + bill,
+    filters.has("table") && "Table " + filters.get("table"),
+    filters.has("seat") && "Seat " + filters.get("seat"),
+    filters.get("status") === "cancelled" && "Cancelled",
+    methods.find(([,value]) => value === filters.get("method"))?.[2],
+    filters.has("start") && "From " + filters.get("start"),
+    filters.has("end") && "To " + filters.get("end"),
+  ].filter(Boolean).join(" · ");
   return <form className="history-search" role="search" onSubmit={e => {
     e.preventDefault();
-    const params = new URLSearchParams();
-    for (const [key,value] of new FormData(e.currentTarget)) if (value) params.set(key, String(value));
+    const params = new URLSearchParams(query);
+    for (const [key,value] of new FormData(e.currentTarget)) {
+      if (value) params.set(key, String(value));
+      else params.delete(key);
+    }
     apply(params.toString());
     toggle(false);
   }} onReset={() => {
@@ -50,44 +62,60 @@ function HistorySearch({ payments, query, apply }) {
     <div className="history-tools">
       <label className="bill-search">
         <Search aria-hidden="true"/>
-        <input type="search" name="bill" aria-label="Bill number" placeholder="Search by bill number"
+        <input type="search" name="bill" aria-label="Bill number" placeholder="Bill number"
           inputMode="numeric" pattern="[0-9]*[1-9][0-9]*" title="Enter a positive bill number"/>
       </label>
       <button type="button" aria-expanded={expanded} aria-controls="history-filters" aria-label="Filters"
-        onClick={e => {
-          if (!expanded || e.currentTarget.form.reportValidity()) toggle(!expanded);
-        }}>
+        onClick={() => toggle(!expanded)}>
         <SlidersHorizontal/><span>Filters</span>{filters.size > 0 && <b>{filters.size}</b>}
       </button>
       {expanded ? <button type="reset">Reset</button> :
         <button type="submit" className="primary" aria-label="Search"><Search/><span>Search</span></button>}
     </div>
     <div id="history-filters" hidden={!expanded} className="history-fields">
-      <label>Table<input name="table" min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
-      <label>Seat<input name="seat" min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
-      {!payments && <label>Status<select name="status">
-        <option value="paid">Paid</option><option value="cancelled">Cancelled</option>
-      </select></label>}
-      <label>Method<select name="method">
-        <option value="">Any</option>
-        {methods.map(([,value,label]) => <option value={value} key={value}>{label}</option>)}
-      </select></label>
-      <label>From<input type="date" name="start"/></label>
-      <label>To<input type="date" name="end"/></label>
+      {expanded && <>
+        <label>Table<input name="table" defaultValue={filters.get("table") ?? ""} min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
+        <label>Seat<input name="seat" defaultValue={filters.get("seat") ?? ""} min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
+        {!payments && <label>Status<select name="status" defaultValue={filters.get("status") ?? "paid"}>
+          <option value="paid">Paid</option><option value="cancelled">Cancelled</option>
+        </select></label>}
+        <label>Method<select name="method" defaultValue={filters.get("method") ?? ""}>
+          <option value="">Any</option>
+          {methods.map(([,value,label]) => <option value={value} key={value}>{label}</option>)}
+        </select></label>
+        <label>From<input type="date" name="start" defaultValue={filters.get("start") ?? ""}/></label>
+        <label>To<input type="date" name="end" defaultValue={filters.get("end") ?? ""}/></label>
+      </>}
     </div>
-    {(expanded || filters.size > 0 || bill) && <div className="history-reset">
+    {(expanded || summary) && <div className="history-reset">
       {expanded ? <button className="primary" type="submit">Apply filters</button> :
-        <button type="reset">Clear search</button>}
+        <><small>{summary}</small><button type="reset">Clear search</button></>}
     </div>}
   </form>;
+}
+
+function PaymentRow({ payment, zone, money }) {
+  const method = methods.find(([,value]) => value === payment.method);
+  const Icon = method?.[0] ?? CreditCard;
+  return <>
+    <span className="history-location">
+      Bill #{payment.order}
+      <small>Transaction #{payment.collection} · {payment.operator}</small>
+    </span>
+    <span className="history-when">
+      <time dateTime={payment.at}><Clock3/>{dateTime(payment.at,zone)}</time>
+      <PaymentNotes payment={payment} money={money}/>
+    </span>
+    <span className="history-status"><Icon/>{method?.[2] ?? payment.method} {payment.card_type}</span>
+    <strong>{money(payment.amount)}</strong>
+  </>;
 }
 
 function BillRow({ order, zone, money }) {
   const Mark = order.status === "cancelled" ? CircleX : CircleCheck;
   return <>
-    <span className="history-icon"><ReceiptText/></span>
     <span className="history-location">{tableSeat(order)}<small>Bill #{order.id}</small></span>
-    <time dateTime={order.closed_at}><Clock3/>{dateTime(order.closed_at,zone)}</time>
+    <time className="history-when" dateTime={order.closed_at}><Clock3/>{dateTime(order.closed_at,zone)}</time>
     <span className="history-status"><Mark/>{amountLabel(order)}</span>
     <strong>{money(order.paid_amount ?? order.total)}</strong>
   </>;
@@ -140,15 +168,13 @@ function Ledger({ data, actions, payments, showPayments }) {
       </header>
       <HistorySearch payments={payments} query={query} apply={apply}/>
       {error && <p className="alert" role="alert">{error}</p>}
-      {payments && <p className="history-hint">{!data.permissions.view_totals && "Showing your payments only. "}Split payments appear once per payment method applied to a bill.</p>}
+      {payments && <p className="history-hint">{!data.permissions.view_totals && "Showing your payments only. "}Each row shows one payment applied to a bill. Split payments can appear on several rows.</p>}
       <div className="history-list" aria-busy={loading}>
-        {!error && rows?.results.map(row => <button key={row.id} className={payments ? "history-row allocation" : "history-row"}
+        {!error && rows?.results.map(row => <button key={row.id} className="history-row"
           aria-haspopup="dialog" onClick={() => open(payments ? row.order : row.id)}>
-          {payments ? <>
-            <span className="history-icon"><CreditCard/></span>
-            <span>Bill #{row.order}</span>
-            <PaymentTrail payments={[row]} zone={data.restaurant.time_zone}/>
-          </> : <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>}
+          <span className="history-icon"><ReceiptText/></span>
+          {payments ? <PaymentRow payment={row} zone={data.restaurant.time_zone} money={money}/> :
+            <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>}
           <ChevronRight className="history-chevron"/>
         </button>)}
         {!error && !rows && loading && <p role="status" className="empty-pos">Loading history…</p>}
