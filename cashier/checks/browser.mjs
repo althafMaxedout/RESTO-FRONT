@@ -198,16 +198,49 @@ try {
       assert.equal(await account.getByRole("button",{name,exact:true}).count(),mobile ? 1 : 0);
     }
     await btn("Close").click();
-    if (width === 390) {
+    const paletteColors = () => page.locator(".register").evaluate(el => {
+      return [el, el.querySelector(".pos-header"), el.querySelector(".rail button[aria-current]")]
+        .map(element => getComputedStyle(element).backgroundColor);
+    });
+    const previewColors = name => btn(name).evaluate(el =>
+      [".theme-preview",".preview-panel",".preview-action"]
+        .map(selector => getComputedStyle(el.querySelector(selector)).backgroundColor));
+    if (width === 1366) {
       await openAccount();
+      const backgrounds = new Set();
+      for (const name of ["Classic","Coastal","Cobalt","Orchid","Coffee"]) {
+        await btn(name).click();
+        assert.equal(await btn(name).getAttribute("aria-pressed"),"true");
+        const colors = await paletteColors();
+        assert.deepEqual(colors,await previewColors(name));
+        backgrounds.add(colors[0]);
+      }
+      assert.equal(backgrounds.size,5);
+      await btn("Classic").click();
+      await btn("Close").click();
+    }
+    if (width === 390) {
+      const classicColors = await paletteColors();
+      await openAccount();
+      await btn("Coastal").click();
+      const lightTeal = await paletteColors();
+      assert.notDeepEqual(lightTeal,classicColors);
       await btn("Use dark theme").click();
+      const darkTeal = await paletteColors();
+      assert.notDeepEqual(darkTeal,lightTeal);
       await page.reload();
       await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+      assert.deepEqual(await paletteColors(),darkTeal);
       await openAccount();
+      assert.equal(await btn("Coastal").getAttribute("aria-pressed"),"true");
+      assert.deepEqual(darkTeal,await previewColors("Coastal"));
       await btn("Use light theme").click();
+      assert.deepEqual(await paletteColors(),lightTeal);
+      await btn("Classic").click();
       await btn("Close").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+      assert.deepEqual(await paletteColors(),classicColors);
     }
     if (mobile) {
       assert.equal(await page.locator(".ticket").count(),0);

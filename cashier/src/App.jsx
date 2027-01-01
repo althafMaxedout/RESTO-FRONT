@@ -15,6 +15,41 @@ import Receipt from "./Receipt.jsx";
 import { useInstall } from "./install.js";
 import "@fontsource-variable/geist";
 
+const paletteKey = "cashier-palette";
+const palettes = [
+  ["classic", "Classic"],
+  ["teal", "Coastal"],
+  ["blue", "Cobalt"],
+  ["violet", "Orchid"],
+  ["amber", "Coffee"],
+];
+
+function readPalette() {
+  try {
+    const saved = localStorage.getItem(paletteKey);
+    return palettes.some(([id]) => id === saved) ? saved : "classic";
+  } catch {
+    return "classic";
+  }
+}
+
+function ThemePresets({ palette, choosePalette }) {
+  return <fieldset className="theme-presets">
+    <legend>Cashier theme</legend>
+    <div className="palette-grid">
+      {palettes.map(([id, label]) => <button type="button" className="palette-choice" key={id}
+        data-palette={id} aria-pressed={palette === id} onClick={() => choosePalette(id)}>
+        <span className="theme-preview" aria-hidden="true">
+          <span className="preview-bar"/>
+          <span className="preview-panel"/>
+          <span className="preview-action">{palette === id && <Check size={12} strokeWidth={3}/>}</span>
+        </span>
+        {label}
+      </button>)}
+    </div>
+  </fieldset>;
+}
+
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
 const links = [
   { label: "Billing", text: "Billing", Icon: CounterIcon },
@@ -125,7 +160,7 @@ function RegisterLoading({ label }) {
   </div>;
 }
 
-function Register({ user, signOut }) {
+function Register({ user, signOut, palette, choosePalette }) {
   const compact = useSyncExternalStore(subscribeLayout, () => window.innerWidth <= 949);
   const fullscreen = useSyncExternalStore(subscribeFullscreen, () => Boolean(document.fullscreenElement));
   const [requested, setPage] = useState("Billing");
@@ -265,6 +300,7 @@ function Register({ user, signOut }) {
     </div>
     {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>
       <div className="pair"><div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div><ThemeToggle/></div>
+      <ThemePresets palette={palette} choosePalette={choosePalette}/>
       {compact && refreshButton}
       {compact && <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({notificationCount})</button>}
       {productsButton}
@@ -283,6 +319,14 @@ function Register({ user, signOut }) {
 }
 
 export default function App() {
+  const [palette, setPalette] = useState(readPalette);
+
+  function choosePalette(next) {
+    setPalette(next);
+    try { localStorage.setItem(paletteKey, next); }
+    catch { /* The palette still applies while the app is open. */ }
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal:controller.signal, passive:false, capture:true };
@@ -309,11 +353,12 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
-  return <StaffGate loginAction={<ThemeToggle/>} client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
+  return <StaffGate loginAction={<ThemeToggle/>} client={client} className={"cashier palette-" + palette}
+    role="cashier" paths={paths} initials="CA" title="Cashier"
     sessionFallback={<RegisterLoading label="Checking your session"/>}
     hint="Use the cashier account set up by your restaurant admin." allowEmail>
     {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
-      <Register user={user} signOut={signOut}/>
+      <Register user={user} signOut={signOut} palette={palette} choosePalette={choosePalette}/>
     </CurrencyProvider>}
   </StaffGate>;
 }
