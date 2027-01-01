@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import HistoryFilters from "./HistoryFilters.jsx";
 import {
   Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock3, CreditCard,
   QrCode, ReceiptText, Search, SlidersHorizontal, Wallet,
@@ -14,7 +15,6 @@ const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card
 
 export function History({ data, actions }) {
   const money = useBillMoney(data.restaurant.currency);
-  const [payments, showPayments] = useState(false);
   const { totals } = data;
   return <div className="history">
     {totals && <section className="box collections" aria-label="My collections today">
@@ -26,13 +26,14 @@ export function History({ data, actions }) {
         <small><Icon/> {label}</small><strong>{money(totals[key])}</strong>
       </div>)}
     </section>}
-    <Ledger key={payments ? "payments" : "bills"} data={data} actions={actions}
-      payments={payments} showPayments={showPayments}/>
+    <Ledger data={data} actions={actions}/>
   </div>;
 }
 
-function HistorySearch({ payments, query, apply }) {
+function HistorySearch({ request, zone, load, number, setNumber, viewTotals }) {
+  const { payments, query } = request;
   const [expanded, toggle] = useState(false);
+  const input = useRef(null);
   const filters = new URLSearchParams(query);
   const bill = filters.get("bill");
   filters.delete("bill");
@@ -46,52 +47,41 @@ function HistorySearch({ payments, query, apply }) {
     filters.has("start") && "From " + filters.get("start"),
     filters.has("end") && "To " + filters.get("end"),
   ].filter(Boolean).join(" · ");
-  return <form className="history-search" role="search" onSubmit={e => {
-    e.preventDefault();
-    const params = new URLSearchParams(query);
-    for (const [key,value] of new FormData(e.currentTarget)) {
-      if (value) params.set(key, String(value));
-      else params.delete(key);
-    }
-    apply(params.toString());
+  function apply(params) {
+    if (number) params.set("bill",number);
+    else params.delete("bill");
+    load({ payments, query:params.toString(), page:1 });
     toggle(false);
-  }} onReset={() => {
-    apply(payments ? "" : "status=paid");
+  }
+  function reset() {
+    setNumber("");
     toggle(false);
-  }}>
-    <div className="history-tools">
+    load(defaultRequest(payments));
+  }
+  return <>
+    <form className="history-tools" role="search" onSubmit={e => {
+      e.preventDefault();
+      apply(new URLSearchParams(query));
+    }}>
       <label className="bill-search">
         <Search aria-hidden="true"/>
         <input type="search" name="bill" aria-label="Bill number" placeholder="Bill number"
+          ref={input} value={number} onChange={e => setNumber(e.target.value)}
           inputMode="numeric" pattern="[0-9]*[1-9][0-9]*" title="Enter a positive bill number"/>
       </label>
-      <button type="button" aria-expanded={expanded} aria-controls="history-filters" aria-label="Filters"
-        onClick={() => toggle(!expanded)}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={expanded} aria-label="Filters"
+        onClick={() => { if (input.current.reportValidity()) toggle(true); }}>
         <SlidersHorizontal/><span>Filters</span>{filters.size > 0 && <b>{filters.size}</b>}
       </button>
-      {expanded ? <button type="reset">Reset</button> :
-        <button type="submit" className="primary" aria-label="Search"><Search/><span>Search</span></button>}
+      <button type="submit" className="primary" aria-label="Search"><Search/><span>Search</span></button>
+    </form>
+    <div className="history-summary">
+      <small>{summary || (payments ? (viewTotals ? "All payments" : "My payments") : "Paid bills") + " · All methods · All dates"}</small>
+      {summary && <button type="button" onClick={reset}>Clear search</button>}
     </div>
-    <div id="history-filters" hidden={!expanded} className="history-fields">
-      {expanded && <>
-        <label>Table<input name="table" defaultValue={filters.get("table") ?? ""} min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
-        <label>Seat<input name="seat" defaultValue={filters.get("seat") ?? ""} min="1" type="number" inputMode="numeric" placeholder="Any"/></label>
-        {!payments && <label>Status<select name="status" defaultValue={filters.get("status") ?? "paid"}>
-          <option value="paid">Paid</option><option value="cancelled">Cancelled</option>
-        </select></label>}
-        <label>Method<select name="method" defaultValue={filters.get("method") ?? ""}>
-          <option value="">Any</option>
-          {methods.map(([,value,label]) => <option value={value} key={value}>{label}</option>)}
-        </select></label>
-        <label>From<input type="date" name="start" defaultValue={filters.get("start") ?? ""}/></label>
-        <label>To<input type="date" name="end" defaultValue={filters.get("end") ?? ""}/></label>
-      </>}
-    </div>
-    {(expanded || summary) && <div className="history-reset">
-      {expanded ? <button className="primary" type="submit">Apply filters</button> :
-        <><small>{summary}</small><button type="reset">Clear search</button></>}
-    </div>}
-  </form>;
+    {expanded && <HistoryFilters payments={payments} query={query} methods={methods} zone={zone}
+      apply={apply} reset={reset} close={() => toggle(false)}/>}
+  </>;
 }
 
 function PaymentRow({ payment, zone, money }) {
@@ -121,44 +111,59 @@ function BillRow({ order, zone, money }) {
   </>;
 }
 
-function Ledger({ data, actions, payments, showPayments }) {
+function defaultRequest(payments) {
+  return { payments, query:payments ? "" : "status=paid", page:1 };
+}
+
+function Ledger({ data, actions }) {
   const money = useBillMoney(data.restaurant.currency);
-  const [query, search] = useState(payments ? "" : "status=paid");
-  const [page, jump] = useState(1);
-  const [rows, set] = useState(null);
+  const [request, load] = useState(() => defaultRequest(false));
+  const [result, setResult] = useState(null);
+  const [number, setNumber] = useState("");
   const [bill, view] = useState(null);
   const [error, fail] = useState("");
-  const [revision, reload] = useState(0);
   const [loading, wait] = useState(true);
+  const { payments, page, query } = request;
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     wait(true);
     client.request((payments ? "payments/" : "orders/") + "?page=" + page + "&" + query, { signal })
-      .then(result => { if (!signal.aborted) { set(result); fail(""); } })
+      .then(rows => {
+        if (!signal.aborted) {
+          setResult({ request, rows });
+          fail("");
+        }
+      })
       .catch(e => { if (!controller.signal.aborted) fail(e.message); })
       .finally(() => { if (!controller.signal.aborted) wait(false); });
     return () => controller.abort();
-  }, [page, query, payments, revision, data.version]);
+  }, [request, data.version]);
 
   async function open(id) {
     try { view(await client.request("orders/" + id + "/")); }
     catch (e) { fail(e.message); }
   }
-  function apply(params) {
-    search(params);
-    jump(1);
-    reload(n => n+1);
-    set(null);
-    wait(true);
+  function change(next) {
     fail("");
+    wait(true);
+    load(next);
   }
-
+  function showPayments(next) {
+    if (payments === next) return;
+    setNumber("");
+    change(defaultRequest(next));
+  }
+  // Swap the heading, count and matching records together when the request completes.
+  const current = error ? null : result;
+  const rows = current?.rows;
+  const showAllocations = current?.request.payments ?? payments;
+  const pending = loading && result?.request !== request;
   return <>
     <section className="box history-panel">
       <header className="history-head">
         <div className="history-title">
-          <h2>{payments ? "Payment allocations" : "Closed bills"}</h2>
+          <h2>{showAllocations ? "Payment allocations" : "Closed bills"}</h2>
           <span role="status">{rows?.count ?? (loading ? "…" : "—")}</span>
         </div>
         <div className="history-tabs" role="group" aria-label="History view">
@@ -166,24 +171,27 @@ function Ledger({ data, actions, payments, showPayments }) {
           <button aria-pressed={payments} onClick={() => showPayments(true)}><CreditCard/>Payment details</button>
         </div>
       </header>
-      <HistorySearch payments={payments} query={query} apply={apply}/>
+      <HistorySearch request={request} zone={data.restaurant.time_zone} load={change} viewTotals={data.permissions.view_totals}
+        number={number} setNumber={setNumber}/>
       {error && <p className="alert" role="alert">{error}</p>}
-      {payments && <p className="history-hint">{!data.permissions.view_totals && "Showing your payments only. "}Each row shows one payment applied to a bill. Split payments can appear on several rows.</p>}
-      <div className="history-list" aria-busy={loading}>
+      <div className="history-list" aria-busy={loading} inert={pending && !!rows}>
         {!error && rows?.results.map(row => <button key={row.id} className="history-row"
-          aria-haspopup="dialog" onClick={() => open(payments ? row.order : row.id)}>
+          aria-haspopup="dialog" onClick={() => open(showAllocations ? row.order : row.id)}>
           <span className="history-icon"><ReceiptText/></span>
-          {payments ? <PaymentRow payment={row} zone={data.restaurant.time_zone} money={money}/> :
+          {showAllocations ? <PaymentRow payment={row} zone={data.restaurant.time_zone} money={money}/> :
             <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>}
           <ChevronRight className="history-chevron"/>
         </button>)}
         {!error && !rows && loading && <p role="status" className="empty-pos">Loading history…</p>}
         {!error && rows?.results.length === 0 && <p className="empty-pos">No matching records.</p>}
       </div>
+      {showAllocations && rows?.results.length > 0 && <small className="history-hint">
+        {!data.permissions.view_totals && "Showing your payments only. "}Split payments can appear on several rows.
+      </small>}
       {!error && (rows?.previous || rows?.next) && <footer className="history-pages">
-        <button disabled={loading || !rows.previous} onClick={() => jump(page-1)}><ChevronLeft/>Previous</button>
-        Page {page}
-        <button disabled={loading || !rows.next} onClick={() => jump(page+1)}>Next<ChevronRight/></button>
+        <button disabled={loading || !rows.previous} onClick={() => change({ ...request, page:page-1 })}><ChevronLeft/>Previous</button>
+        Page {current.request.page}
+        <button disabled={loading || !rows.next} onClick={() => change({ ...request, page:page+1 })}>Next<ChevronRight/></button>
       </footer>}
     </section>
     {bill && <Modal title="Bill details" close={() => view(null)} busy={actions.busy}>
