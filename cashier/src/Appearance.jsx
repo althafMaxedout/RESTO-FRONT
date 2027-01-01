@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
+import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 
 const paletteKey = "cashier-palette";
 const palettes = [
@@ -86,7 +87,32 @@ export function useCashierAppearance() {
   }};
 }
 
-export function ThemePresets({ palette, choosePalette, colors, customize }) {
+export function AppearancePanel({ palette, choosePalette, colors, customize }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    ref.current.closest("dialog").querySelector(".dialog-heading button").focus({ preventScroll: true });
+  }, []);
+
+  return <>
+    <figure className="appearance-preview" ref={ref}>
+      <div className="pair">
+        <figcaption>Live preview</figcaption>
+        <ThemeToggle/>
+      </div>
+      <div className="appearance-sample" aria-hidden="true">
+        <div className="sample-bar"><strong>Counter</strong><span>Billing</span></div>
+        <div className="sample-panels">
+          <div><strong>Open orders</strong><span className="sample-field">Search orders</span></div>
+          <div><strong>Payment</strong><span className="sample-field sample-cash">Cash received</span></div>
+        </div>
+      </div>
+    </figure>
+    <ThemePresets palette={palette} choosePalette={choosePalette}/>
+    <CustomColors palette={palette} colors={colors} customize={customize}/>
+  </>;
+}
+
+function ThemePresets({ palette, choosePalette }) {
   return <fieldset className="theme-presets">
     <legend>Cashier theme</legend>
     <div className="palette-grid">
@@ -100,7 +126,6 @@ export function ThemePresets({ palette, choosePalette, colors, customize }) {
         {label}
       </button>)}
     </div>
-    <CustomColors palette={palette} colors={colors} customize={customize}/>
   </fieldset>;
 }
 
@@ -122,8 +147,8 @@ function CustomColors({ palette, colors, customize }) {
     return () => observer.disconnect();
   }, [palette, colors.panel]);
 
-  return <details className="custom-colors" ref={ref}>
-    <summary>Customize colors</summary>
+  return <fieldset className="custom-colors" ref={ref}>
+    <legend>Customize colors</legend>
     <div className="custom-color-grid">
       {colorFields.map(({ id, label }) => <label key={id}>
         <span>{label}</span>
@@ -133,5 +158,5 @@ function CustomColors({ palette, colors, customize }) {
     </div>
     <button type="button" className="reset-colors" disabled={!Object.keys(colors).length}
       onClick={() => customize(null, null)}>Reset colors</button>
-  </details>;
+  </fieldset>;
 }

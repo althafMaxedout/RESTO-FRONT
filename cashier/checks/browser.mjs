@@ -197,7 +197,17 @@ try {
     for (const name of ["Refresh", ...screenLabels]) {
       assert.equal(await account.getByRole("button",{name,exact:true}).count(),mobile ? 1 : 0);
     }
+    const appearancePopup = page.getByRole("dialog",{name:"Theme & colors"});
+    await account.getByRole("button",{name:"Theme & colors",exact:true}).waitFor();
+    assert.equal(await account.getByRole("button",{name:"Classic",exact:true}).count(),0);
+    assert.equal(await account.getByLabel("Input fields",{exact:true}).count(),0);
     await btn("Close").click();
+    const openAppearance = async () => {
+      await openAccount();
+      await account.getByRole("button",{name:"Theme & colors",exact:true}).click();
+      await appearancePopup.waitFor();
+      assert.equal(await page.getByRole("dialog").count(),1);
+    };
     const paletteColors = () => page.locator(".register").evaluate((el, compact) => {
       const panel = el.querySelector(compact ? ".rail" : ".pos-header");
       const activeTab = el.querySelector(".rail button[aria-current]");
@@ -207,7 +217,7 @@ try {
       [".theme-preview",".preview-panel",".preview-action"]
         .map(selector => getComputedStyle(el.querySelector(selector)).backgroundColor));
     if (width === 1366) {
-      await openAccount();
+      await openAppearance();
       const backgrounds = new Set();
       for (const name of ["Classic","Coastal","Cobalt","Orchid","Coffee"]) {
         await btn(name).click();
@@ -222,7 +232,7 @@ try {
     }
     if (width === 390) {
       const classicColors = await paletteColors();
-      await openAccount();
+      await openAppearance();
       assert.deepEqual(classicColors,await previewColors("Classic"));
       await btn("Coastal").click();
       const lightTeal = await paletteColors();
@@ -234,7 +244,7 @@ try {
       await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       assert.deepEqual(await paletteColors(),darkTeal);
-      await openAccount();
+      await openAppearance();
       assert.equal(await btn("Coastal").getAttribute("aria-pressed"),"true");
       assert.deepEqual(darkTeal,await previewColors("Coastal"));
       await btn("Use light theme").click();
@@ -245,16 +255,21 @@ try {
       assert.deepEqual(await paletteColors(),classicColors);
     }
     if (width === 1366 || width === 390) {
-      await openAccount();
+      await openAppearance();
       await btn("Coastal").click();
       const preset = await paletteColors();
-      await account.getByText("Customize colors",{exact:true}).click();
-      await account.getByLabel("Page background",{exact:true}).fill("#103040");
-      await account.getByLabel("Panels",{exact:true}).fill("#d8f0e8");
-      await account.getByLabel("Input fields",{exact:true}).fill("#25213a");
+      await appearancePopup.getByLabel("Page background",{exact:true}).fill("#103040");
+      await appearancePopup.getByLabel("Panels",{exact:true}).fill("#d8f0e8");
+      await appearancePopup.getByLabel("Input fields",{exact:true}).fill("#25213a");
       assert.deepEqual(await paletteColors(),["rgb(16, 48, 64)","rgb(216, 240, 232)",preset[2]]);
       assert.deepEqual(await previewColors("Coastal"),await paletteColors());
+      const liveColors = await appearancePopup.locator(".appearance-sample").evaluate(el =>
+        [el, el.querySelector(".sample-panels > div"), el.querySelector(".sample-field")]
+          .map(element => getComputedStyle(element).backgroundColor));
+      assert.deepEqual(liveColors,["rgb(16, 48, 64)","rgb(216, 240, 232)","rgb(37, 33, 58)"]);
       await btn("Close").click();
+      await appearancePopup.waitFor({state:"hidden"});
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Cashier account");
 
       await btn("History").click();
       const fieldColors = await page.getByRole("searchbox",{name:"Bill number"}).evaluate(el => {
@@ -266,13 +281,12 @@ try {
       await page.reload();
       await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.deepEqual(await paletteColors(),["rgb(16, 48, 64)","rgb(216, 240, 232)",preset[2]]);
-      await openAccount();
-      await account.getByText("Customize colors",{exact:true}).click();
-      assert.equal(await account.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
+      await openAppearance();
+      assert.equal(await appearancePopup.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
       await btn("Classic").click();
       assert.notEqual((await paletteColors())[0],"rgb(16, 48, 64)");
       await btn("Coastal").click();
-      assert.equal(await account.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
+      assert.equal(await appearancePopup.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
       await btn("Reset colors").click();
       assert.deepEqual(await paletteColors(),preset);
       assert.equal(await btn("Reset colors").isDisabled(),true);
@@ -316,7 +330,7 @@ try {
         const hovered = await colors(other);
         assert.notEqual(hovered[0],normal[0]);
         assert.equal(hovered[1],normal[1]);
-        await openAccount();
+        await openAppearance();
         await btn(theme === "light" ? "Use dark theme" : "Use light theme").click();
         await btn("Close").click();
       }

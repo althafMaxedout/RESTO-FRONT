@@ -1,7 +1,7 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Check, ChevronDown, CircleAlert, CloudOff, Download, Fullscreen, Clock3,
-  LogOut, MonitorCog, PackagePlus, RefreshCw, X } from "lucide-react";
+  LogOut, MonitorCog, PackagePlus, Palette, RefreshCw, X } from "lucide-react";
 import { CounterIcon, TableIcon } from "./BillUI.jsx";
 import { StaffGate, Modal } from "../../shared/StaffGate.jsx";
 import { CurrencyProvider } from "../../shared/Currency.jsx";
@@ -13,7 +13,7 @@ import { History } from "./History.jsx";
 import { createHistoryCache, firstHistoryPage, historyPath } from "./history-cache.js";
 import Receipt from "./Receipt.jsx";
 import { useInstall } from "./install.js";
-import { ThemePresets, useCashierAppearance } from "./Appearance.jsx";
+import { AppearancePanel, useCashierAppearance } from "./Appearance.jsx";
 import "@fontsource-variable/geist";
 
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
@@ -133,7 +133,8 @@ function Register({ user, signOut, appearance }) {
   const [requested, setPage] = useState("Billing");
   const [queueKey, resetQueue] = useState(0);
   const [selected, select] = useState(null);
-  const [account, showAccount] = useState(false);
+  const [account, showAccount] = useState(/** @type {false | true | "appearance"} */ (false));
+  const operatorButton = useRef(null);
   const [inbox, toggle] = useState(false);
   const [now, tick] = useState(Date.now);
   const [width, paper] = useState(localStorage.getItem("pos:width") === "58" ? "58" : "80");
@@ -228,7 +229,7 @@ function Register({ user, signOut, appearance }) {
         <div className="tools">
           {compact && notificationCount > 0 && <button aria-label="Notifications" aria-haspopup="dialog" onClick={() => toggle(true)}>
             <Bell size={18}/><span className="notification-count">{notificationCount}</span></button>}
-          <button className="operator" title={name} aria-label="Cashier account" aria-haspopup="dialog" onClick={() => showAccount(true)}>
+          <button className="operator" ref={operatorButton} title={name} aria-label="Cashier account" aria-haspopup="dialog" onClick={() => showAccount(true)}>
             <span>{name}</span><ChevronDown size={18}/>
           </button>
         </div>
@@ -265,15 +266,23 @@ function Register({ user, signOut, appearance }) {
           </section> : <History key={String(viewTotals)} actions={actions} data={data} recentHistory={recentHistory}/>}
       </main>
     </div>
-    {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>
-      <div className="pair"><div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div><ThemeToggle/></div>
-      <ThemePresets {...appearance}/>
-      {compact && refreshButton}
-      {compact && <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({notificationCount})</button>}
-      {productsButton}
-      <button onClick={() => go("Device settings")}><MonitorCog size={18}/>Device settings</button>
-      {compact && screenButton}
-      <button className="danger" onClick={exit} disabled={actions.busy && !sync.error}><LogOut size={18}/>Sign out</button>
+    {account && <Modal title={account === "appearance" ? "Theme & colors" : "Cashier account"}
+      close={() => {
+        showAccount(false);
+        requestAnimationFrame(() => operatorButton.current?.focus({ preventScroll: true }));
+      }} busy={false}>
+      {account === "appearance" ? <AppearancePanel {...appearance}/> : <>
+        <div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div>
+        {compact && refreshButton}
+        {compact && <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({notificationCount})</button>}
+        {productsButton}
+        <button type="button" aria-haspopup="dialog" onClick={() => showAccount("appearance")}>
+          <Palette size={18}/>Theme &amp; colors
+        </button>
+        <button onClick={() => go("Device settings")}><MonitorCog size={18}/>Device settings</button>
+        {compact && screenButton}
+        <button className="danger" onClick={exit} disabled={actions.busy && !sync.error}><LogOut size={18}/>Sign out</button>
+      </>}
     </Modal>}
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
       {!sync.notifications.length ? <p>No open order notifications.</p> : <>
