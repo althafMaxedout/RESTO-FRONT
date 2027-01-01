@@ -51,6 +51,9 @@
     --preset-night-panel:#202023;
     --preset-night-action:#fafafa;
   }
+  @media (max-width:949px) {
+    [data-palette=classic] { --preset-day-base:#f6f4f4; }
+  }
   .palette-teal, [data-palette=teal] {
     --preset-day-base:#d4ebe7;
     --preset-day-panel:#f2fbf8;

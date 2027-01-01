@@ -198,10 +198,11 @@ try {
       assert.equal(await account.getByRole("button",{name,exact:true}).count(),mobile ? 1 : 0);
     }
     await btn("Close").click();
-    const paletteColors = () => page.locator(".register").evaluate(el => {
-      return [el, el.querySelector(".pos-header"), el.querySelector(".rail button[aria-current]")]
-        .map(element => getComputedStyle(element).backgroundColor);
-    });
+    const paletteColors = () => page.locator(".register").evaluate((el, compact) => {
+      const panel = el.querySelector(compact ? ".rail" : ".pos-header");
+      const activeTab = el.querySelector(".rail button[aria-current]");
+      return [el, panel, activeTab].map(element => getComputedStyle(element).backgroundColor);
+    }, mobile);
     const previewColors = name => btn(name).evaluate(el =>
       [".theme-preview",".preview-panel",".preview-action"]
         .map(selector => getComputedStyle(el.querySelector(selector)).backgroundColor));
@@ -222,6 +223,7 @@ try {
     if (width === 390) {
       const classicColors = await paletteColors();
       await openAccount();
+      assert.deepEqual(classicColors,await previewColors("Classic"));
       await btn("Coastal").click();
       const lightTeal = await paletteColors();
       assert.notDeepEqual(lightTeal,classicColors);
