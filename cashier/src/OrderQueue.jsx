@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
-import { seatLabel, amountLabel, payable, submitted } from "./register.js";
+import { seatLabel, payable, submitted } from "./register.js";
 
 export function SearchField({ value, onChange, placeholder = "Search orders" }) {
   return <div className="pos-search"><Search size={19}/><input type="search" aria-label={placeholder} placeholder={placeholder}
@@ -12,6 +12,15 @@ const filters = {
   All: () => true, New: submitted, "In service": o => !payable(o),
   Payable: payable, Partial: o => o.payment_status === "partial",
 };
+
+// Show the next actionable round before any completed rounds.
+const queueStages = [
+  ["submitted", "New", "amber"],
+  ["ready", "Ready", "blue"],
+  ["preparing", "Preparing", "amber"],
+  ["accepted", "Accepted", "green"],
+  ["served", "Served", "green"],
+];
 
 function OrderSheet({ children, close }) {
   const ref = useRef(null);
@@ -55,16 +64,21 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
       <SearchField value={search} onChange={setSearch}/>
     </div>
     <div className="scroll-list">
-      {results.map(o => <button key={o.id} className="ticket" aria-pressed={current?.id === o.id}
-        onClick={() => choose(o.id)}>
-        <span className="bill-id"><strong>{tableSeat(o)}</strong><small>#{o.id}</small></span>
-        <strong className="ticket-total">{money(o.outstanding)}</strong>
-        {(!payable(o) || o.payment_status === "partial") && <span className="ticket-state">
-          <span className="tag amber">{amountLabel(o)}</span>
-          {submitted(o) && <span className="ticket-items">{o.rounds.filter(r => r.status === "submitted")
-            .flatMap(r => r.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}
-        </span>}
-      </button>)}
+      {results.map(order => {
+        const statuses = new Set(order.rounds.map(round => round.status));
+        const [stage, label, tone] = queueStages.find(([status]) => statuses.has(status)) ?? ["", "In service", "amber"];
+        return <button key={order.id} className="ticket" aria-pressed={current?.id === order.id}
+          onClick={() => choose(order.id)}>
+          <span className="bill-id"><strong>{tableSeat(order)}</strong><small>#{order.id}</small></span>
+          <strong className="ticket-total">{money(order.outstanding)}</strong>
+          <span className="ticket-state">
+            <span className={"tag " + tone}>{label}</span>
+            {order.payment_status === "partial" && <span className="tag amber">Part paid</span>}
+            {stage === "submitted" && <span className="ticket-items">{order.rounds.filter(round => round.status === stage)
+              .flatMap(round => round.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}
+          </span>
+        </button>;
+      })}
       {!results.length && <div className="empty-pos">{!orders.length ? "Waiting for new orders" :
         <><strong>No matching orders</strong><button onClick={() => { setSearch(""); setTab("All"); }}>Clear filters</button></>}</div>}
     </div>

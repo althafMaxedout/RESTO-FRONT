@@ -617,7 +617,12 @@ try {
       }
       const cancel = await btn("Cancel round").boundingBox();
       const print = await btn("Print bill").boundingBox();
-      for (const [action,step] of [["Accept","accepted"],["Start preparing","preparing"],["Mark ready","ready"],["Mark served","served"]]) {
+      for (const [action, step, badge] of [
+        ["Accept","accepted","Accepted"],
+        ["Start preparing","preparing","Preparing"],
+        ["Mark ready","ready","Ready"],
+        ["Mark served","served","Served"],
+      ]) {
         assert.equal(await page.locator(".detail").getByRole("button",{name:"Split bill"}).count(),0);
         if (!mobile) assert(await btn("Split bill").isDisabled());
         assert.deepEqual(await btn("Cancel round").boundingBox(),cancel,"Round controls moved");
@@ -631,6 +636,9 @@ try {
           roundResponse.resolve();
         }
         await page.locator(".round:last-child."+step).waitFor();
+        if (mobile) await page.locator(".order-picker").click();
+        await page.locator('.ticket[aria-pressed="true"] .tag').getByText(badge,{exact:true}).waitFor();
+        if (mobile) await btn("Close orders").click();
         assert.equal(await page.locator(".desk > .message").count(),0);
         assert.deepEqual(await layout(),initial,"Bill shifted after "+action);
         assert.deepEqual(await btn("Print bill").boundingBox(),print,"Print moved after "+action);
