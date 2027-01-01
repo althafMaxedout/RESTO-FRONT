@@ -4,7 +4,20 @@
   background:#f4f6f8; font:14px/1.45 "Geist Variable","Segoe UI",sans-serif;
   font-variant-numeric:tabular-nums; min-height:100dvh;
 }
-.cashier button { display:inline-flex; align-items:center; justify-content:center; gap:7px; line-height:1.25; font-weight:600; touch-action:manipulation }
+/* Allow normal scrolling without pinch zoom or accidental text selection. */
+:where(.cashier, .cashier *) { touch-action:pan-x pan-y; }
+.cashier {
+  -webkit-user-select:none; user-select:none;
+  -webkit-touch-callout:none;
+}
+.cashier :is(input,textarea,[contenteditable]:not([contenteditable="false"])) {
+  -webkit-user-select:text; user-select:text;
+  -webkit-touch-callout:default;
+}
+@media (any-pointer:coarse) {
+  .cashier :is(input,textarea,select) { font-size:max(16px,1em); }
+}
+.cashier button { display:inline-flex; align-items:center; justify-content:center; gap:7px; line-height:1.25; font-weight:600; }
 .cashier button[aria-pressed=true]:not(.ticket) { background:#e8f8f1; color:#036346; border-color:#27a47b }
 .cashier button.danger { color:#ae2939 }
 .cashier button:focus-visible { outline-offset:-3px }

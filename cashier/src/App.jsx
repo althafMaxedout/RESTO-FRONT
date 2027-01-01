@@ -181,7 +181,34 @@ function Register({ user, signOut }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal:controller.signal, passive:false, capture:true };
+    const editable = 'input, textarea, [contenteditable]:not([contenteditable="false"])';
+    const zoomKeys = new Set(["+", "=", "-", "0", "Add", "Subtract"]);
+    const preventZoom = event => event.preventDefault();
+
+    window.addEventListener("keydown", event => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (zoomKeys.has(event.key)) preventZoom(event);
+    }, options);
+    window.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey) preventZoom(event);
+    }, options);
+    document.addEventListener("touchmove", event => {
+      if (event.touches.length > 1) preventZoom(event);
+    }, options);
+    document.addEventListener("gesturestart", preventZoom, options);
+    document.addEventListener("gesturechange", preventZoom, options);
+    document.addEventListener("selectstart", event => {
+      if (event.target instanceof Element && !event.target.closest(editable)) event.preventDefault();
+    }, options);
+
+    return () => controller.abort();
+  }, []);
+
   return <StaffGate loginAction={<ThemeToggle/>} client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
+    sessionFallback={<div className="register" role="status" aria-label="Checking your session"/>}
     hint="Use the cashier account set up by your restaurant admin." allowEmail>
     {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
       <Register user={user} signOut={signOut}/>

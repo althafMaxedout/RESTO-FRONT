@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, loginAction = null, children }) {
+export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, loginAction = null,
+  sessionFallback = <p role="status">Checking your session…</p>, children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(client.hasSession);
   const [message, setMessage] = useState("");
@@ -65,6 +66,7 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
   }
 
   if (user) return <div className={className}>{children(user, signOut)}</div>;
+  if (loading) return <div className={className}>{sessionFallback}</div>;
   return (
     <div className={className}>
       <main className="staff-access">
@@ -72,17 +74,15 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
         <section className="staff-login">
           <h1>Sign in</h1>
           <p>{hint}</p>
-          {loading ? <p role="status">Checking your session…</p> : (
-            <form onSubmit={signIn}>
-              <label>{email ? "Email" : "Username"}<input key={email ? "email" : "username"} name="login" type={email ? "email" : "text"} autoComplete="username" maxLength={email ? 254 : 150} required /></label>
-              <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
-              {message && <p className="error-message" role="alert">{message}</p>}
-              <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-              {allowEmail && <button className="text-action" type="button" onClick={() => setEmail(!email)} disabled={busy}>
-                {email ? "Use username" : "Use email"}
-              </button>}
-            </form>
-          )}
+          <form onSubmit={signIn}>
+            <label>{email ? "Email" : "Username"}<input key={email ? "email" : "username"} name="login" type={email ? "email" : "text"} autoComplete="username" maxLength={email ? 254 : 150} required /></label>
+            <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
+            {message && <p className="error-message" role="alert">{message}</p>}
+            <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+            {allowEmail && <button className="text-action" type="button" onClick={() => setEmail(!email)} disabled={busy}>
+              {email ? "Use username" : "Use email"}
+            </button>}
+          </form>
         </section>
       </main>
     </div>

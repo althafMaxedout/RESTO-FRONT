@@ -95,7 +95,44 @@ try {
       await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/register/")), btn("Refresh").click()]);
     };
     await page.locator(".detail .bill-lines").waitFor();
+    if (width === 1366 || width === 390) {
+      const profileResponse = Promise.withResolvers();
+      await page.route("**/api/me/", async route => {
+        await profileResponse.promise;
+        return route.fallback();
+      });
+      await page.reload();
+      await page.getByRole("status",{name:"Checking your session"}).waitFor();
+      assert.equal(await page.locator(".staff-login").count(),0);
+      assert.equal(await page.locator(".workspace-pos").count(),0);
+      profileResponse.resolve();
+      await page.locator(".detail .bill-lines").waitFor();
+      await page.unroute("**/api/me/");
+      assert.equal(await page.locator(".staff-login").count(),0);
+    }
     assert.equal(await page.locator(".operator img,.operator b").count(),0);
+    if (width === 1366 || width === 390) {
+      const gestures = await page.evaluate(() => {
+        const title = document.querySelector(".brand strong");
+        const eventOptions = {bubbles:true,cancelable:true};
+        const prevented = event => !title.dispatchEvent(event);
+        const touchMove = count => Object.assign(new Event("touchmove",eventOptions),{touches:Array(count)});
+        return {
+          selection:getComputedStyle(title).userSelect,
+          viewport:document.querySelector('meta[name="viewport"]').content,
+          textSelection:prevented(new Event("selectstart",eventOptions)),
+          zoomKey:prevented(new KeyboardEvent("keydown",{...eventOptions,ctrlKey:true,key:"+"})),
+          zoomWheel:prevented(new WheelEvent("wheel",{...eventOptions,ctrlKey:true,deltaY:100})),
+          scroll:prevented(new WheelEvent("wheel",{...eventOptions,deltaY:100})),
+          pinch:prevented(touchMove(2)),
+          swipe:prevented(touchMove(1)),
+        };
+      });
+      assert.equal(gestures.selection,"none");
+      assert.match(gestures.viewport,/maximum-scale=1.*user-scalable=no/);
+      assert(gestures.textSelection && gestures.zoomKey && gestures.zoomWheel && gestures.pinch);
+      assert(!gestures.scroll && !gestures.swipe);
+    }
     assert.equal(await page.locator(".rail button[aria-current=page]").innerText(),"Billing");
     const rail = page.locator(".rail");
     const headerActions = async () => rail.locator('button[aria-label="History"] ~ button').allTextContents();
@@ -167,6 +204,8 @@ try {
     await filters.selectOption("All");
     const search = page.getByRole("searchbox",{name:"Search orders"});
     await search.fill("Table 02");
+    await search.press("Control+a");
+    assert.deepEqual(await search.evaluate(input => [input.selectionStart,input.selectionEnd]),[0,8]);
     assert.equal(await page.locator(".ticket").count(),1);
     assert.match(await page.locator(".location small").innerText(),/#3/);
     await search.fill("");
@@ -569,6 +608,11 @@ try {
       await workspace.getByRole("button",{name:"Confirm payment"}).waitFor();
       assert.equal(await received.inputValue(),"");
       assert.deepEqual(await columns(),before);
+      await page.route("**/api/me/", route => route.fulfill({status:401,json:{detail:"Your session ended."}}));
+      await page.reload();
+      await page.getByRole("heading",{name:"Sign in",exact:true}).waitFor();
+      assert(await btn("Sign in").isEnabled());
+      assert.equal(await page.locator(".workspace-pos").count(),0);
     }
     console.log("PASS",width,height);
     await page.close();
