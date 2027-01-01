@@ -95,6 +95,11 @@ function Register({ user, signOut }) {
     aria-current={page === "Add products" ? "page" : undefined}>
     <PackagePlus size={18}/>Add products
   </button>;
+  const notificationCount = sync.notifications.length;
+  const notificationsButton = <button className="nav-notifications" aria-label="Notifications" aria-haspopup="dialog"
+    aria-description={notificationCount ? notificationCount + " new" : undefined} onClick={() => toggle(true)}>
+    Notifications{notificationCount > 0 && <span className="notification-count" aria-hidden="true">{notificationCount}</span>}
+  </button>;
   const screenButton = document.fullscreenEnabled && <button className="screen-control" onClick={async () => {
     showAccount(false);
     try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
@@ -110,11 +115,11 @@ function Register({ user, signOut }) {
             aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
             <Icon size={22} strokeWidth={1.75}/><span>{text}</span>
           </button>)}
-          {!compact && <>{refreshButton}{productsButton}{screenButton}</>}
+          {!compact && <>{refreshButton}{notificationsButton}{screenButton}</>}
         </nav>
         <div className="tools">
-          {!!sync.notifications.length && <button title="Notifications" aria-label="Notifications" onClick={() => toggle(true)}>
-            <Bell size={18}/><i>{sync.notifications.length}</i></button>}
+          {compact && notificationCount > 0 && <button aria-label="Notifications" aria-haspopup="dialog" onClick={() => toggle(true)}>
+            <Bell size={18}/><span className="notification-count">{notificationCount}</span></button>}
           <button className="operator" title={name} aria-label="Cashier account" aria-haspopup="dialog" onClick={() => showAccount(true)}>
             <span>{name}</span><ChevronDown size={18}/>
           </button>
@@ -155,14 +160,14 @@ function Register({ user, signOut }) {
     {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>
       <div className="pair"><div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div><ThemeToggle/></div>
       {compact && refreshButton}
-      <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({sync.notifications.length})</button>
-      {compact && productsButton}
+      {compact && <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({notificationCount})</button>}
+      {productsButton}
       <button onClick={() => go("Device settings")}><MonitorCog size={18}/>Device settings</button>
       {compact && screenButton}
       <button className="danger" onClick={exit} disabled={actions.busy && !sync.error}><LogOut size={18}/>Sign out</button>
     </Modal>}
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
-      {!sync.notifications.length ? <p>No new notifications since opening this register.</p> : <>
+      {!sync.notifications.length ? <p>No open order notifications.</p> : <>
         {sync.notifications.map(e => <button key={e.id} onClick={() => go("Billing",e.order_id)}>
           {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
         <button onClick={sync.clear}>Mark all read</button></>}

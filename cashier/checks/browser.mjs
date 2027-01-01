@@ -24,6 +24,7 @@ let sends = 0;
 let offline = false;
 let tablesEnabled = true, menuEnabled = false, itemsEnabled = false;
 let tableReads = 0, added = 0;
+let orderEvents = [];
 await context.route("**/*", async route => {
   const request = route.request();
   const url = new URL(request.url());
@@ -41,7 +42,11 @@ await context.route("**/*", async route => {
   if (path === "/api/me/") return json({user,restaurant:shop});
   if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:tablesEnabled,
     view_tables:tablesEnabled,add_products:menuEnabled,add_items:itemsEnabled},
-    totals:{ cash:"0.00",upi:"0.00",card:"0.00" },after:0});
+    totals:{ cash:"0.00",upi:"0.00",card:"0.00" },after:orderEvents.at(-1)?.id ?? 0});
+  if (path === "/api/events/") {
+    const after = Number(url.searchParams.get("after"));
+    return json({results:orderEvents.filter(event => event.id > after),next_after:orderEvents.at(-1)?.id ?? after,has_more:false});
+  }
   if (path === "/api/tables/") {tableReads++; return list(tables);}
   if (path === "/api/products/") return list([]);
   if (path === "/api/payments/") return list([]);
@@ -88,7 +93,7 @@ try {
     const headerActions = async () => rail.locator('button[aria-label="History"] ~ button').allTextContents();
     const fullscreenEnabled = await page.evaluate(() => document.fullscreenEnabled);
     const screenLabels = fullscreenEnabled ? ["Full screen"] : [];
-    assert.deepEqual(await headerActions(),mobile ? [] : ["Refresh",...screenLabels]);
+    assert.deepEqual(await headerActions(),mobile ? [] : ["Refresh","Notifications",...screenLabels]);
     await openAccount();
     const account = page.getByRole("dialog");
     for (const name of ["Refresh", ...screenLabels]) {
@@ -122,6 +127,18 @@ try {
       });
       assert.equal(await page.locator(".ticket[title],.ticket [title]").count(),0);
       for (const theme of ["light","dark"]) {
+        await page.mouse.move(0,0);
+        const billing = rail.getByRole("button",{name:"Billing"});
+        const activeTabColors = await billing.evaluate(el => {
+          const {backgroundColor,color} = getComputedStyle(el);
+          return [backgroundColor,color];
+        });
+        await billing.hover();
+        assert.deepEqual(await billing.evaluate(el => {
+          const {backgroundColor,color} = getComputedStyle(el);
+          return [backgroundColor,color];
+        }),activeTabColors,"The active Billing tab lost contrast in "+theme+" mode");
+
         await other.hover();
         const before = await colors(selected);
         await selected.hover();
@@ -196,13 +213,11 @@ try {
       assert.equal(tableReads,reads);
       menuEnabled=true; itemsEnabled=false;
       await refresh();
-      await btn("Add products").waitFor();
-      assert.deepEqual(await headerActions(),["Refresh","Add products",...screenLabels]);
+      assert.deepEqual(await headerActions(),["Refresh","Notifications",...screenLabels]);
       await openAccount();
-      assert.equal(await account.getByRole("button",{name:"Add products",exact:true}).count(),0);
-      await btn("Close").click();
+      assert.equal(await account.getByRole("button",{name:/^Notifications/}).count(),0);
       await click("Add products");
-      assert.equal(await btn("Add products").getAttribute("aria-current"),"page");
+      await page.getByRole("heading",{name:"Menu products",exact:true}).waitFor();
       await click("Add product");
       await page.getByLabel("Product name").waitFor();
       await click("Close");
@@ -429,6 +444,60 @@ try {
       await context.setOffline(false);
       await page.getByText(/Data may be stale/).waitFor({state:"detached"});
       assert.equal(sends,1);
+
+      // Keep notifications for open bills and clear them as each bill is paid.
+      let openOrders = [orders[0],orders[1]];
+      orderEvents = openOrders.map((order,index) => ({
+        id:index+1, action:"order_opened", order_id:order.id, table:order.table, seat_number:order.seat_number,
+      }));
+      await page.route(url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open",
+        route => route.fulfill({json:{count:openOrders.length, next:null, previous:null, results:openOrders}}));
+      await page.route("**/api/collections/", route => {
+        const id = route.request().postDataJSON().bills[0].order_id;
+        const order = openOrders.find(entry => entry.id === id);
+        assert(order);
+        openOrders = openOrders.filter(entry => entry.id !== id);
+        return route.fulfill({json:[{...order,status:"paid",outstanding:"0.00"}]});
+      });
+      await refresh();
+      const workspace = page.locator(".workspace-pos");
+      const notifications = rail.getByRole("button",{name:"Notifications",exact:true});
+      await notifications.getByText("2",{exact:true}).waitFor();
+      await workspace.getByRole("button",{name:/Table 01.*#1/}).click();
+      const columns = () => workspace.locator(":scope > .box").evaluateAll(elements => elements.map(element => {
+        const {left, width} = element.getBoundingClientRect();
+        return {left, width};
+      }));
+      const before = await columns();
+      assert.equal(before.length, 3);
+      const payCurrentBill = async () => {
+        await received.fill("125");
+        await pay.click();
+        await page.getByRole("dialog").getByRole("button",{name:/Confirm .* received/}).click();
+      };
+      await payCurrentBill();
+      await notifications.getByText("1",{exact:true}).waitFor();
+      await notifications.click();
+      const inbox = page.getByRole("dialog",{name:"Notifications"});
+      assert.equal(await inbox.getByRole("button",{name:/#1$/}).count(),0);
+      await inbox.getByRole("button",{name:/#2$/}).waitFor();
+      await btn("Close").click();
+      await workspace.locator(".detail").getByText("Order #2").waitFor();
+      await payCurrentBill();
+      await workspace.getByText("No open orders",{exact:true}).waitFor();
+      assert.equal(await notifications.locator(".notification-count").count(),0);
+      await workspace.getByRole("region",{name:"Payment"}).getByText("No bill to collect.").waitFor();
+      assert.deepEqual(await columns(),before);
+      assert.equal(await workspace.locator(".ticket").count(),0);
+      assert.equal(await workspace.getByRole("button",{name:"Confirm payment"}).count(),0);
+      await btn("Print receipt").waitFor();
+
+      openOrders = [{...orders[1],id:4}];
+      await refresh();
+      await workspace.locator(".detail").getByText("Order #4").waitFor();
+      await workspace.getByRole("button",{name:"Confirm payment"}).waitFor();
+      assert.equal(await received.inputValue(),"");
+      assert.deepEqual(await columns(),before);
     }
     console.log("PASS",width,height);
     await page.close();

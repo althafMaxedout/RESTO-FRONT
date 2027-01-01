@@ -67,16 +67,16 @@ export function useRegister(sound) {
             register.permissions.view_tables ? all("tables/?page=", signal) : [],
           ]);
           if (signal.aborted) return;
+          const openOrderIds = new Set(orders.map(order => order.id));
+          const newNotifications = incoming.reverse().filter(event => openOrderIds.has(event.order_id));
           set({ ...register, orders, tables, version: Date.now() });
+          notify(old => [...newNotifications, ...old.filter(event => openOrderIds.has(event.order_id))].slice(0, 30));
+          if (newNotifications.length && sound) beep();
           lastLoad = Date.now();
           lastPermissions = permissions;
         }
         if (signal.aborted) return;
         cursor.current = after;
-        if (incoming.length) {
-          notify(old => [...incoming.reverse(), ...old].slice(0, 30));
-          if (sound) beep();
-        }
         fail("");
       } catch (e) {
         if (!controller.signal.aborted) fail(e.message || "Server unavailable.");

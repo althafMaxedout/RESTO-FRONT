@@ -76,7 +76,7 @@
   border:0; background:transparent; font-size:var(--copy); font-weight:490;
   padding:0 1vw; min-height:clamp(37px,5.2vh,63px); border-radius:100px;
 }
-.register .pos-header button:hover:enabled { background:var(--subtle); }
+.register .pos-header button:hover:enabled:not([aria-current="page"]) { background:var(--subtle); }
 .register .rail button { min-width:9.1vw; white-space:nowrap; }
 /* Reserve the exit label's width so toggling full screen keeps the other tabs in place. */
 .register .rail .screen-control { min-width:calc(6.8em + 2vw); }
@@ -86,7 +86,9 @@
 .register .tools button { position:relative; padding:0 5px; font-size:var(--small); font-weight:600; gap:.65vw; }
 .tools .operator { min-width:0; }
 .tools .operator span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tools i { background:var(--selected); color:var(--reverse); padding:1px 5px; border-radius:100px; font-style:normal; font-size:12px; }
+.notification-count { background:var(--selected); color:var(--reverse); padding:1px 5px; border-radius:100px; font-size:12px; }
+.nav-notifications { position:relative; }
+.nav-notifications .notification-count { position:absolute; inset:-3px 0 auto auto; }
 .register .pos-content { flex:1; min-height:0; overflow:auto; padding:0 var(--gutter) clamp(16px,3.95vh,46px); }
 .register .pos-content.fixed { overflow:hidden; }
 .register .message,.register .alert { margin:0 var(--gutter) 10px; max-height:24dvh; overflow:auto; }
@@ -109,7 +111,6 @@
 .catalog-head .pos-search { flex:1 1 180px; max-width:460px }
 .product-form { display:grid; gap:14px }
 .product-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px }
-.no-bill { grid-column:span 2 }
 .awaiting-service { padding:6px 16px 16px; color:var(--muted); font-size:13px }
 .awaiting-service .pair { border-bottom:1px dashed var(--border); padding-bottom:14px; color:var(--ink); font-weight:600 }
 .awaiting-service strong { font-size:1.35rem; color:var(--accent) }
@@ -148,7 +149,7 @@
 }
 .workspace-pos>.box,.queue,.detail,.order-card { display:flex; flex-direction:column; min-height:0; }
 .workspace-pos .box { border:0; }
-.register .no-bill { grid-column:span 2; justify-content:center; align-items:center; font-size:var(--copy); }
+.register .no-bill { justify-content:center; align-items:center; font-size:var(--copy); }
 .register .no-bill strong { font-size:var(--title); }
 .workspace-pos h2,.queue h2,.bill-title h2 {
   font-size:var(--title); line-height:1.18; font-weight:675; letter-spacing:-.035em;

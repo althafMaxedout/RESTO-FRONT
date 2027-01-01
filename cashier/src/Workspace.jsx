@@ -155,9 +155,19 @@ export function LiveOrders({ data, selected, select, actions, compact }) {
       restaurant={data.restaurant} choose={choose} close={compact ? () => showSheet(false) : null}/>}
     {current ? <ActiveOrder key={id} order={current} data={data} actions={actions} compact={compact}
       openOrders={() => showSheet(true)}/> :
-      <section className="box empty-pos no-bill" role="status"><Clock3 size={30}/>
-        <strong>No open orders</strong>New orders will appear here automatically.
-      </section>}
+      <>
+        <section className="box empty-pos no-bill" role="status"><Clock3 size={30}/>
+          <strong>No open orders</strong>New orders will appear here automatically.
+        </section>
+        {!compact && <section className="box checkout" aria-label="Payment">
+          <div className="collection">
+            <div className="checkout-body">
+              <h2>Payment</h2>
+              <small>No bill to collect.</small>
+            </div>
+          </div>
+        </section>}
+      </>}
   </div>;
 }
 
