@@ -37,7 +37,7 @@
   .empty-billing > :is(.queue,.checkout),.empty-billing .loading-print,.empty-billing .payment-status { display:none; }
   .empty-billing .collect-now { display:block; }
   .loading-rail .loading-field { width:27%; height:calc(var(--tabbar) - 20px); border-radius:17px; }
-  .loading-rail .loading-field:nth-child(n+3) { display:none; }
+  .loading-rail .loading-field:nth-child(n+4) { display:none; }
   .register .workspace-pos .detail { flex:1; padding:0; background:none; box-shadow:none; }
   .register .order-picker {
     display:flex; flex:none; justify-content:space-between; width:100%;

@@ -1,6 +1,6 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, Check, ChevronDown, CircleAlert, CloudOff, Download, Fullscreen, Clock3,
+import { Bell, Check, ChevronDown, CircleAlert, ClipboardList, CloudOff, Download, Fullscreen, Clock3,
   LogOut, MonitorCog, PackagePlus, Palette, RefreshCw, X } from "lucide-react";
 import { CounterIcon, TableIcon } from "./BillUI.jsx";
 import { StaffGate, Modal } from "../../shared/StaffGate.jsx";
@@ -8,6 +8,7 @@ import { CurrencyProvider } from "../../shared/Currency.jsx";
 import { client, useActions, useRegister, dateTime, seatLabel } from "./register.js";
 import { Tables } from "./Operations.jsx";
 import { LiveOrders } from "./Workspace.jsx";
+import { MobileBillsLoading } from "./MobileBills.jsx";
 import Products from "./Products.jsx";
 import { History } from "./History.jsx";
 import { createHistoryCache, firstHistoryPage, historyPath } from "./history-cache.js";
@@ -22,6 +23,8 @@ const links = [
   { label: "Tables & seats", text: "Tables", Icon: TableIcon },
   { label: "History", text: "History", Icon: Clock3 },
 ];
+
+const mobileLinks = [links[0], { label: "Orders", text: "Orders", Icon: ClipboardList }, links[2]];
 
 // Receipt paper can match the mobile media query during printing. Keep the
 // payment form mounted by tracking the cashier window instead of paper width.
@@ -110,17 +113,18 @@ function EmptyBilling({ label }) {
 }
 
 function RegisterLoading({ label, registerProps }) {
+  const compact = useSyncExternalStore(subscribeLayout, () => window.innerWidth <= 949);
   return <div className="register" {...registerProps}>
     <div className="desk">
       <header className="pos-header">
         <RegisterBrand/>
         <div className="rail loading-rail" aria-hidden="true">
-          {Array.from({length:5}, (_,index) => <span className="loading-field" key={index}/>)}
+          {Array.from({length:compact ? 3 : 5}, (_,index) => <span className="loading-field" key={index}/>)}
         </div>
         <div className="tools"><span className="header-action-placeholder" aria-hidden="true"/></div>
       </header>
       <main className="pos-content fixed">
-        <EmptyBilling label={label}/>
+        {compact ? <MobileBillsLoading label={label}/> : <EmptyBilling label={label}/>}
       </main>
     </div>
   </div>;
@@ -159,11 +163,11 @@ function Register({ user, signOut, appearance }) {
     }
   }, [registerVersion, recentHistory]);
   const recentCatalog = useMemo(() => ({ firstPage:null }), [user.id, shop.id, products]);
-  const visible = links.filter(({label}) => label !== "Tables & seats" || tables);
+  const visible = compact ? mobileLinks : links.filter(({label}) => label !== "Tables & seats" || tables);
   const canVisit = target => target === "Device settings" || (target === "Add products" && products) ||
-    visible.some(({label}) => label === target);
+    (target === "Tables & seats" && tables) || visible.some(({label}) => label === target);
   const page = canVisit(requested) ? requested : "Billing";
-  const onRegister = page === "Billing";
+  const onRegister = page === "Billing" || page === "Orders";
   useEffect(() => {
     if (page !== requested) { setPage(page); select(null); }
   }, [requested,page]);
@@ -171,7 +175,8 @@ function Register({ user, signOut, appearance }) {
     if (!canVisit(next)) return;
     if (next === "Billing" && id != null) resetQueue(n => n+1);
     setPage(next);
-    if (next !== page || id != null) select(id);
+    const switchingMobileWorkspaces = compact && onRegister && (next === "Billing" || next === "Orders");
+    if (id != null || (next !== page && !switchingMobileWorkspaces)) select(id);
     showAccount(false); toggle(false);
     if (!actions.notice?.error) actions.announce(null);
   }
@@ -246,8 +251,9 @@ function Register({ user, signOut, appearance }) {
         }}>Stop if missing</button>
       </div>)}
       <main className={onRegister || !data ? "pos-content fixed" : "pos-content"} key={page}>
-        {!data ? <EmptyBilling label="Waiting for connection"/> :
-          onRegister ? <LiveOrders key={queueKey} compact={compact} data={data} selected={selected} select={select} actions={actions}/> :
+        {!data ? (compact ? <MobileBillsLoading label="Waiting for connection"/> : <EmptyBilling label="Waiting for connection"/>) :
+          onRegister ? <LiveOrders key={queueKey} compact={compact} data={data} selected={selected} select={select}
+            actions={actions} mobileBilling={compact && page === "Billing"}/> :
           page === "Add products" ? <Products actions={actions} shop={shop} recentCatalog={recentCatalog}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
           page === "Device settings" ? <section className="box preferences">
@@ -276,6 +282,7 @@ function Register({ user, signOut, appearance }) {
         {compact && refreshButton}
         {compact && <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({notificationCount})</button>}
         {productsButton}
+        {compact && tables && <button type="button" onClick={() => go("Tables & seats")}><TableIcon size={18}/>Tables &amp; seats</button>}
         <button type="button" aria-haspopup="dialog" onClick={() => showAccount("appearance")}>
           <Palette size={18}/>Theme &amp; colors
         </button>
@@ -286,7 +293,7 @@ function Register({ user, signOut, appearance }) {
     </Modal>}
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
       {!sync.notifications.length ? <p>No open order notifications.</p> : <>
-        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Billing",e.order_id)}>
+        {sync.notifications.map(e => <button key={e.id} onClick={() => go(compact ? "Orders" : "Billing",e.order_id)}>
           {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
         <button onClick={sync.clear}>Mark all read</button></>}
     </Modal>}

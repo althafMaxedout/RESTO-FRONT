@@ -62,3 +62,29 @@ test("a stale response cannot sign out a newer session or another app", async t 
   await assert.rejects(platform.request("main-admin/login/", { authenticated: false, method: "POST" }));
   assert.equal(mock.mock.calls.at(-1).arguments[1].headers.Authorization, undefined);
 });
+
+test("an opted-in cashier can carry the private tunnel cookie on the same origin only", async t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "location");
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "location", original);
+    else delete globalThis.location;
+  });
+  const setLocation = url => Object.defineProperty(globalThis, "location", {
+    configurable: true, value: new URL(url),
+  });
+  const mock = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  setLocation("https://cashier-check.inc1.devtunnels.ms/");
+  await apiFetch("/api/auth/login/", {}, { devTunnelSession: true });
+  const [, tunnelOptions] = mock.mock.calls.at(-1).arguments;
+  assert.equal(tunnelOptions.credentials, "same-origin");
+  assert.equal(tunnelOptions.mode, "same-origin");
+  assert.equal(tunnelOptions.redirect, "error");
+
+  await apiFetch("/api/auth/login/");
+  assert.equal(mock.mock.calls.at(-1).arguments[1].credentials, "omit");
+  for (const site of ["http://cashier-check.inc1.devtunnels.ms/", "https://devtunnels.ms.example/", "http://localhost:5175/"]) {
+    setLocation(site);
+    await apiFetch("/api/auth/login/", {}, { devTunnelSession: true });
+    assert.equal(mock.mock.calls.at(-1).arguments[1].credentials, "omit");
+  }
+});

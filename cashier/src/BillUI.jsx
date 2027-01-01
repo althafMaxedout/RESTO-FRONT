@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 
 // Preserve fractional charges while omitting the redundant fraction on whole amounts.
@@ -17,6 +17,12 @@ export function AmountDue({ amount, label = "Amount due", supportsSplit, splitLa
       <Copy size={18}/>{splitLabel}
     </button>}
   </div>;
+}
+
+export function ItemPhoto({ url }) {
+  const [failed, fail] = useState(false);
+  if (failed || !url || !/^(\/api\/images\/|https?:\/\/)/i.test(url)) return null;
+  return <img className="dish" alt="" src={url} referrerPolicy="no-referrer" loading="lazy" onError={() => fail(true)}/>;
 }
 
 export function TableIcon({ size = 24, strokeWidth = 1.65 }) {

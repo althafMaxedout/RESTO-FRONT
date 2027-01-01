@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, join, sep } from "node:path";
 
 const dist = resolve("dist");
+const tunnelOrigin = "https://cashier-check.inc1.devtunnels.ms";
 // A temporary, non-incognito profile lets Chrome evaluate installation on a secure
 // loopback origin. Requests are intercepted, including the service worker script.
 const context = await chromium.launchPersistentContext("", { channel: "chrome", headless: true, serviceWorkers:"allow" });
@@ -38,7 +39,7 @@ await context.route("**/*", async route => {
   const request = route.request();
   const url = new URL(request.url());
   const path = url.pathname;
-  if (url.origin !== "http://localhost:5175") return route.abort();
+  if (url.origin !== "http://localhost:5175" && url.origin !== tunnelOrigin) return route.abort();
   if (!path.startsWith("/api/")) {
     const file = resolve(dist, "." + (path === "/" ? "/index.html" : path));
     if (!file.startsWith(dist+sep) || !existsSync(file)) return route.fulfill({status:404});
@@ -47,6 +48,16 @@ await context.route("**/*", async route => {
   // Intercepted responses can otherwise make the register look online during the disconnect test.
   if (offline) return route.abort("internetdisconnected");
   const json = body => route.fulfill({json: body});
+  if (url.origin === tunnelOrigin) {
+    const cookie = await request.headerValue("cookie");
+    if (!cookie?.includes("test-tunnel-session=authorized")) return route.fulfill({status:401,body:""});
+    if (path === "/api/auth/login/") {
+      assert.equal(request.method(),"POST");
+      assert.equal(await request.headerValue("authorization"),null);
+      return json({token:"test-cashier-token"});
+    }
+    assert.equal(await request.headerValue("authorization"),"Token test-cashier-token");
+  }
   const list = results => json({count:results.length,next:null,previous:null,results});
   if (path === "/api/me/") return json({user,restaurant:shop});
   if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:tablesEnabled,
@@ -100,16 +111,18 @@ try {
     await page.addInitScript(()=>sessionStorage.setItem("restaurant-cashier-token","offline-fixture"));
     await page.goto("http://localhost:5175/");
     const mobile = width < 950;
+    const waitForBilling = () => page.locator(mobile ? ".mobile-bills:not(.mobile-bills-loading)" :
+      ".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
     const btn = name => page.getByRole("button",{name,exact:true});
     const openAccount = () => btn("Cashier account").click();
     const refresh = async () => {
       if (mobile) await openAccount();
       await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/register/")), btn("Refresh").click()]);
     };
-    await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
+    await waitForBilling();
     if (width === 1366 || width === 390) {
       await page.evaluate(() => document.fonts.ready);
-      const layout = () => page.locator(".pos-header,.workspace-pos > .box:visible")
+      const layout = () => page.locator(".pos-header,.workspace-pos > .box:visible,.workspace-pos > .mobile-bills:visible")
         .evaluateAll(elements => elements.map(element => {
           const {x, y, width, height} = element.getBoundingClientRect();
           return {x, y, width, height};
@@ -130,13 +143,13 @@ try {
       await page.reload();
       await page.getByRole("status",{name:"Checking your session"}).waitFor();
       assert.equal(await page.locator(".staff-login").count(),0);
-      const loadingPanels = page.locator(".empty-billing");
-      assert.equal(await loadingPanels.locator(".box:visible").count(),mobile ? 1 : 3);
+      const loadingPanels = page.locator(mobile ? ".mobile-bills-loading" : ".empty-billing");
+      assert.equal(await loadingPanels.locator(".box:visible").count(),3);
       assert.equal(await loadingPanels.innerText(),"");
       assert.equal(await loadingPanels.locator("button,input").count(),0);
-      await loadingPanels.locator(".detail .line .loading-line").first().waitFor();
       if (mobile) await loadingPanels.locator(".collect-now.loading-field").waitFor();
       else {
+        await loadingPanels.locator(".detail .line .loading-line").first().waitFor();
         await loadingPanels.locator(".queue .loading-search").waitFor();
         assert.equal(await loadingPanels.locator(".keys .loading-field:visible").count(),12);
       }
@@ -153,7 +166,7 @@ try {
         return route.fulfill({json:{count:0,results:[],previous:null,next:null}});
       });
       registerResponse.resolve();
-      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
+      await waitForBilling();
       assert.deepEqual(await layout(),billingLayout);
       await warmedHistory;
       try {
@@ -172,7 +185,7 @@ try {
       await page.unroute(closedBillsPath);
       await page.unroute("**/api/me/");
       await page.unroute("**/api/register/");
-      assert.equal(await page.locator(".staff-login,.empty-billing").count(),0);
+      assert.equal(await page.locator(".staff-login,.empty-billing,.mobile-bills-loading").count(),0);
     }
     assert.equal(await page.locator(".operator img,.operator b").count(),0);
     if (width === 1366 || width === 390) {
@@ -252,7 +265,7 @@ try {
       const darkTeal = await paletteColors();
       assert.notDeepEqual(darkTeal,lightTeal);
       await page.reload();
-      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
+      await waitForBilling();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       assert.deepEqual(await paletteColors(),darkTeal);
       await openAppearance();
@@ -290,7 +303,7 @@ try {
       assert.deepEqual(fieldColors,["rgb(37, 33, 58)","rgb(255, 255, 255)"]);
 
       await page.reload();
-      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
+      await waitForBilling();
       assert.deepEqual(await paletteColors(),["rgb(16, 48, 64)","rgb(216, 240, 232)",preset[2]]);
       await openAppearance();
       assert.equal(await appearancePopup.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
@@ -306,7 +319,41 @@ try {
     }
     if (mobile) {
       assert.equal(await page.locator(".ticket").count(),0);
+      assert.deepEqual(await rail.getByRole("button").allTextContents(),["Billing","Orders","History"]);
+      const mobileBills = page.getByRole("region",{name:"Open bills",exact:true});
+      const fundingPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open";
+      const secondSeat = {...orders[1],id:4,table:1,seat_number:2,service_table:1,outstanding:"75.00"};
+      await page.route(fundingPath, route => route.fulfill({json:{
+        count:4,next:null,previous:null,results:[...orders,secondSeat],
+      }}));
+      await refresh();
+      const tableOne = mobileBills.getByRole("region",{name:"Table 01",exact:true});
+      const tableHeader = tableOne.locator(".mobile-table-heading");
+      await tableHeader.getByText("200",{exact:false}).waitFor();
+      const billSearch = mobileBills.getByRole("searchbox",{name:"Search table or seat"});
+      await billSearch.fill("seat 02");
+      assert.equal(await mobileBills.locator(".mobile-table-bill").count(),1);
+      await tableOne.getByRole("button",{name:/Seat 02.*Served/}).click();
+      await tableOne.getByRole("list",{name:"Seat 02 items"}).getByText("Coffee",{exact:false}).waitFor();
+      await mobileBills.getByRole("button",{name:/Collect .*75/}).click();
+      await page.getByRole("region",{name:"Payment",exact:true}).waitFor();
+      assert.equal(await page.getByLabel("Cash received",{exact:true}).inputValue(),"75.00");
+      await btn("Back to open bills").click();
+      assert.equal(await billSearch.inputValue(),"seat 02");
+      assert.equal(await tableOne.getByRole("button",{name:/Seat 02.*Served/}).getAttribute("aria-pressed"),"true");
+      await billSearch.fill("Table 03");
+      await mobileBills.getByRole("button",{name:/Seat 01.*New/}).click();
+      assert(await mobileBills.getByRole("button",{name:/Collect/}).isDisabled());
+      await page.unroute(fundingPath);
+      await billSearch.fill("");
+      await refresh();
+      await btn("Orders").click();
       await page.locator(".order-picker").click();
+      await page.locator(".ticket").first().click();
+      await page.locator(".order-picker").click();
+    } else {
+      assert.equal(await rail.getByRole("button",{name:"Orders",exact:true}).count(),0);
+      assert.equal(await page.locator(".mobile-bills").count(),0);
     }
     await page.locator(".ticket").first().waitFor();
     assert.match(await page.locator(".ticket").first().innerText(),/Table 03/);
@@ -499,11 +546,7 @@ try {
       await billRows.getByText("Cash + UPI",{exact:true}).waitFor();
       await billRows.first().click();
       const billDetails = page.getByRole(mobile ? "dialog" : "region",{name:"Bill details",exact:true});
-      if (mobile) {
-        const bounds = await billDetails.boundingBox();
-        assert.equal(bounds.width,width);
-        assert.equal(bounds.height,height);
-      } else {
+      if (!mobile) {
         assert.equal(await page.getByRole("dialog",{name:"Bill details"}).count(),0);
         assert.equal(await billRows.first().getAttribute("aria-pressed"),"true");
       }
@@ -512,6 +555,22 @@ try {
       await paymentDetails.getByText(/UPI-9001/).waitFor();
       await billDetails.getByRole("button",{name:"Reprint receipt",exact:true}).waitFor();
       assert.equal(await paymentDetails.locator(".payment-line").count(),2);
+      if (mobile) {
+        const bounds = await billDetails.boundingBox();
+        assert(bounds.width < width && bounds.height < height);
+        assert(Math.abs(bounds.x * 2 + bounds.width - width) < 2);
+        assert(Math.abs(bounds.y * 2 + bounds.height - height) < 2);
+        await page.setViewportSize({width:568,height:320});
+        const scroll = billDetails.locator(".history-receipt-scroll");
+        const close = billDetails.getByRole("button",{name:"Close",exact:true});
+        const closeBefore = await close.boundingBox();
+        await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        assert(await scroll.evaluate(element => element.scrollTop > 0));
+        assert.deepEqual(await close.boundingBox(),closeBefore);
+        const compact = await billDetails.boundingBox();
+        assert(compact.y >= 10 && compact.y + compact.height <= 310);
+        await page.setViewportSize({width,height});
+      }
       await billDetails.locator(".history-status.green").getByText("Paid",{exact:true}).waitFor();
       const closeDetails = () => billDetails.getByRole("button",{name:mobile ? "Close" : "Close bill details",exact:true}).click();
       await closeDetails();
@@ -638,7 +697,7 @@ try {
         }
         return route.fulfill({json:active});
       });
-      await btn("Billing").click();
+      await btn(mobile ? "Orders" : "Billing").click();
       await refresh();
       await page.locator(".round:nth-child(9).submitted").waitFor();
       const round = page.locator(".round:nth-child(9)");
@@ -724,7 +783,7 @@ try {
     await page.keyboard.press("F2");
     await page.locator(".table-face").first().click();
     await page.locator(".seat-summary button").first().click();
-    await page.locator(".detail").waitFor();
+    await waitForBilling();
     await fit();
     if (width >= 1024) {
       const rect=await page.locator(".collect-footer button").boundingBox();
@@ -826,13 +885,18 @@ try {
     if (process.env.POS_CAPTURE && (width === 1366 || width===390)) await page.screenshot({path:join(process.env.POS_CAPTURE,"pos-"+width+".png")});
     if (width >= 1024) assert.equal(await page.locator(".checkout-body").evaluate(el=>el.scrollTop),0);
     const cashBeforePrint = await received.inputValue();
-    if(mobile) await btn("Back to order").click();
+    if(mobile) {
+      await btn("Back to open bills").click();
+      await btn("Orders").click();
+    }
     await btn("Print bill").click();
     await page.locator(".paper").waitFor();
     assert((await page.pdf({width:"80mm",height:"220mm"})).length>5000);
     await btn("Close").click();
-    if(mobile) await page.locator(".collect-now").click();
-    else assert.equal(await received.inputValue(),cashBeforePrint,"Printing cleared the cash entry");
+    if(mobile) {
+      await btn("Billing").click();
+      await page.locator(".collect-now").click();
+    } else assert.equal(await received.inputValue(),cashBeforePrint,"Printing cleared the cash entry");
     await btn("UPI").click();
     await page.getByLabel("UPI transaction reference").waitFor();
     await btn("Card").click();
@@ -943,6 +1007,16 @@ try {
     console.log("PASS",width,height);
     await page.close();
   }
+  const tunnelPage = await context.newPage();
+  tunnelPage.setDefaultTimeout(5500);
+  tunnelPage.on("pageerror",error => errors.push(error.message));
+  await context.addCookies([{name:"test-tunnel-session",value:"authorized",url:tunnelOrigin,secure:true,httpOnly:true}]);
+  await tunnelPage.goto(tunnelOrigin);
+  await tunnelPage.getByLabel("Username").fill(user.username);
+  await tunnelPage.getByLabel("Password").fill("browser-check-fixture");
+  await tunnelPage.getByRole("button",{name:"Sign in",exact:true}).click();
+  await tunnelPage.getByRole("button",{name:"Cashier account",exact:true}).waitFor();
+  await tunnelPage.close();
   assert.deepEqual(errors,[]);
   const sw=readFileSync(join(dist,"sw.js"),"utf8");
   const assets=JSON.parse(sw.match(/^const ASSETS=(\[.*?\]),/)[1]);

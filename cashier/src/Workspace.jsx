@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3 } from "lucide-react";
-import { tableSeat, useBillMoney } from "./BillUI.jsx";
+import { ItemPhoto, tableSeat, useBillMoney } from "./BillUI.jsx";
 import { OrderQueue } from "./OrderQueue.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
@@ -8,6 +8,7 @@ import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register
 import CollectionForm from "./CollectionForm.jsx";
 import BillItems from "./BillItems.jsx";
 import CancelRound from "./CancelRound.jsx";
+import { MobileBills } from "./MobileBills.jsx";
 
 const steps = {
   submitted: ["accepted", "Accept"],
@@ -34,12 +35,6 @@ function Transfer({ order, actions, tables, close }) {
       close(); actions.change("orders/" + order.id + "/transfer/", "POST", { seat_id: Number(target) }, "Order transferred.");
     }}>Confirm transfer</button>
   </Modal>;
-}
-
-function ItemPhoto({ url }) {
-  const [failed, fail] = useState(false);
-  if (failed || !url || !/^(\/api\/images\/|https?:\/\/)/i.test(url)) return null;
-  return <img className="dish" alt="" src={url} referrerPolicy="no-referrer" loading="lazy" onError={() => fail(true)}/>;
 }
 
 export function Round({ batch, number, order, actions, permissions, zone, money, cancelRound, cancelling }) {
@@ -139,16 +134,29 @@ export function Details({ order, data, actions, openOrders = null, paymentMessag
   </>;
 }
 
-export function LiveOrders({ data, selected, select, actions, compact }) {
+export function LiveOrders({ data, selected, select, actions, compact, mobileBilling = false }) {
   const [sheet, showSheet] = useState(false);
+  const [billToCollect, collectBill] = useState(null);
   const orders = [...data.orders].sort((a,b) =>
     Number(submitted(b)) - Number(submitted(a)) || b.rounds.at(-1)?.id - a.rounds.at(-1)?.id);
   // A new incoming order or a search must not change the bill being collected.
-  const current = orders.find(o => o.id === selected) ?? orders[0];
+  const current = orders.find(o => o.id === selected) ?? (mobileBilling ? orders.find(payable) : null) ?? orders[0];
   const id = current?.id ?? null;
+  const canCollect = Boolean(current && payable(current) && data.permissions.collect && data.restaurant.payment_methods.length);
+  const billingPayment = mobileBilling && canCollect && billToCollect === id;
+  useEffect(() => {
+    if (!billingPayment) collectBill(null);
+  }, [billingPayment]);
   useEffect(() => { if (selected !== id) select(id); }, [id, selected, select]);
   useEffect(() => { if (!compact) showSheet(false); }, [compact]);
   function choose(next) { select(next); showSheet(false); }
+  if (mobileBilling) return <div className="workspace-pos">
+    <MobileBills orders={orders} current={current} choose={choose} currency={data.restaurant.currency}
+      canCollect={canCollect} blocked={actions.busy || actions.pending.length > 0}
+      collect={() => collectBill(id)} hidden={billingPayment}/>
+    {billingPayment && <ActiveOrder key={id} order={current} data={data} actions={actions} compact={compact}
+      billingPayment closeBillingPayment={() => collectBill(null)}/>}
+  </div>;
   return <div className="workspace-pos">
     {(!compact || sheet) && <OrderQueue orders={orders} current={current}
       restaurant={data.restaurant} choose={choose} close={compact ? () => showSheet(false) : null}/>}
@@ -157,7 +165,7 @@ export function LiveOrders({ data, selected, select, actions, compact }) {
   </div>;
 }
 
-function ActiveOrder({ order, data, actions, compact, openOrders }) {
+function ActiveOrder({ order, data, actions, compact, openOrders = null, billingPayment = false, closeBillingPayment = null }) {
   const [payment, pay] = useState(false);
   const [roundToCancel, chooseRound] = useState(null);
   const money = useBillMoney(data.restaurant.currency);
@@ -172,7 +180,7 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
     order.rounds.findIndex(round => round.id === roundToCancel && steps[round.status]) : -1;
   const cancelling = cancelIndex >= 0;
   const cancelBatch = cancelling ? order.rounds[cancelIndex] : null;
-  const paying = compact && payment && canCollect;
+  const paying = compact && (payment || billingPayment) && canCollect;
   function confirmCancellation(reason) {
     if (!cancelBatch) return;
     actions.change("orders/" + order.id + "/rounds/" + cancelBatch.id + "/", "PATCH", { status: "cancelled", reason });
@@ -198,7 +206,8 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
         <div className="waiting">{unavailable}</div>)}
     </section>}
     {paying && <div className="payment-view">
-      <button aria-label="Back to order" onClick={() => pay(false)}><ChevronLeft/>Payment</button>
+      <button aria-label={billingPayment ? "Back to open bills" : "Back to order"}
+        onClick={billingPayment ? closeBillingPayment : () => pay(false)}><ChevronLeft/>Payment</button>
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
     {cancelling ? <CancelRound key={cancelBatch.id} order={order} batch={cancelBatch} number={cancelIndex + 1}

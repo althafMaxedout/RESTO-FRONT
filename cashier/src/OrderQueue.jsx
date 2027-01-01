@@ -22,6 +22,11 @@ const queueStages = [
   ["served", "Served", "green"],
 ];
 
+export function orderQueueStage(order) {
+  const statuses = new Set(order.rounds.map(round => round.status));
+  return queueStages.find(([status]) => statuses.has(status)) ?? ["", "In service", "amber"];
+}
+
 function OrderSheet({ children, close }) {
   const ref = useRef(null);
   const start = useRef(null);
@@ -65,8 +70,7 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
     </div>
     <div className="scroll-list">
       {results.map(order => {
-        const statuses = new Set(order.rounds.map(round => round.status));
-        const [stage, label, tone] = queueStages.find(([status]) => statuses.has(status)) ?? ["", "In service", "amber"];
+        const [stage, label, tone] = orderQueueStage(order);
         return <button key={order.id} className="ticket" aria-pressed={current?.id === order.id}
           onClick={() => choose(order.id)}>
           <span className="bill-id"><strong>{tableSeat(order)}</strong><small>#{order.id}</small></span>

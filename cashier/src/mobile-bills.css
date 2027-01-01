@@ -1,0 +1,158 @@
+
+@media screen and (max-width:949px) {
+  .mobile-bills {
+    --bills-accent:var(--selected);
+    --bills-on-accent:var(--reverse);
+    --bills-tint:color-mix(in srgb,var(--bills-accent) 12%,var(--panel));
+    display:flex;
+    flex:1;
+    flex-direction:column;
+    min-height:0;
+    gap:8px;
+  }
+  .mobile-bills[hidden] { display:none; }
+  .palette-classic .mobile-bills {
+    --bills-accent:#773e10;
+    --bills-on-accent:#fffaf5;
+    --bills-tint:#fcebd5;
+  }
+  :root[data-theme=dark] .palette-classic .mobile-bills {
+    --bills-accent:#ffc087;
+    --bills-on-accent:#26170b;
+    --bills-tint:#423022;
+  }
+  .mobile-bills-header {
+    display:grid;
+    gap:12px;
+    padding-block:5px 3px;
+  }
+  .workspace-pos .mobile-bills-header h2 { font-size:clamp(26px,6.3vw,36px); }
+  .mobile-table-count {
+    display:grid;
+    place-items:center;
+    min-height:33px;
+    padding:3px 11px;
+    border-radius:99px;
+    font-size:var(--small);
+    font-weight:660;
+    background:var(--bills-accent);
+    color:var(--bills-on-accent);
+    white-space:nowrap;
+  }
+  .mobile-bills-header .pos-search input {
+    min-height:48px;
+    padding:7px 12px 7px 41px;
+    background:var(--tile);
+    color:var(--ink);
+    border-color:var(--border);
+    border-radius:var(--corner);
+    box-shadow:var(--lift);
+  }
+  .mobile-bills-list {
+    display:grid;
+    align-content:start;
+    gap:10px;
+    flex:1;
+    min-height:0;
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    padding:0 2px 8px;
+  }
+  .mobile-table-bill { padding:5px 8px; }
+  .register .mobile-table-heading,
+  .register .mobile-seat > button {
+    display:grid;
+    width:100%;
+    min-width:0;
+    gap:8px;
+    border:0;
+    color:var(--ink);
+    background:transparent;
+    text-align:left;
+  }
+  .register .mobile-table-heading {
+    grid-template-columns:28px minmax(0,1fr) auto 18px;
+    min-height:56px;
+    padding:5px 6px;
+    font-size:var(--copy);
+    border-radius:var(--corner);
+  }
+  .mobile-table-heading > svg:first-child { width:26px; height:26px; color:var(--bills-accent); }
+  .mobile-table-label { min-width:0; }
+  .mobile-table-label small { line-height:1.1; margin-top:2px; }
+  .mobile-table-chevron { width:17px; height:17px; }
+  .mobile-table-heading[aria-expanded=true] .mobile-table-chevron { transform:rotate(180deg); }
+  .mobile-bill-amount { text-align:right; white-space:nowrap; }
+  .mobile-table-seats,.mobile-bill-items { margin:0; padding:0; list-style:none; }
+  .mobile-table-seats { border-top:1px solid var(--border); padding-top:4px; }
+  .mobile-seat { border-radius:13px; }
+  .mobile-seat[data-selected] { background:var(--bills-tint); }
+  .register .mobile-seat > button {
+    grid-template-columns:21px minmax(0,1fr) auto minmax(3em,auto);
+    min-height:43px;
+    padding:6px;
+    border-radius:13px;
+    font-size:var(--small);
+  }
+  .register .mobile-seat[data-selected] > button[aria-pressed=true] { background:transparent; color:var(--ink); }
+  .mobile-seat-mark {
+    display:grid;
+    place-items:center;
+    width:20px;
+    height:20px;
+    border:1.5px solid var(--bills-accent);
+    color:var(--bills-on-accent);
+    border-radius:50%;
+  }
+  .mobile-seat[data-selected] .mobile-seat-mark { background:var(--bills-accent); }
+  .mobile-seat-status { display:flex; align-items:center; gap:4px; }
+  .mobile-seat-status .tag { white-space:nowrap; }
+  .mobile-seat-status > svg { color:var(--muted); }
+  .mobile-bill-items {
+    margin:0 5px 4px 27px;
+    padding:2px 7px;
+    border-radius:11px;
+    background:var(--panel);
+  }
+  .mobile-seat[data-selected]:has(.mobile-bill-items) { padding-bottom:4px; }
+  .mobile-bill-items li {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    min-height:43px;
+    padding:4px 0;
+    font-size:var(--small);
+  }
+  .mobile-bill-items li + li { border-top:1px solid var(--border); }
+  .mobile-bill-items li > span { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .mobile-bill-items .dish {
+    display:block;
+    flex:none;
+    width:40px;
+    height:34px;
+    object-fit:cover;
+    border-radius:7px;
+  }
+  .mobile-bills-footer { padding:0 2px; }
+  .register .mobile-bills-footer button.collect-now:is(.primary,:enabled:hover) {
+    width:100%;
+    margin:0;
+    background:var(--bills-accent);
+    color:var(--bills-on-accent);
+  }
+  .mobile-bills-loading .mobile-table-count { width:68px; background:var(--subtle); }
+  .mobile-search-placeholder { height:48px; }
+  .mobile-loading-card {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    min-height:66px;
+    padding:10px;
+  }
+  @media (max-width:360px) {
+    .register .mobile-seat > button { gap:4px; }
+    .mobile-bill-items .dish { width:34px; }
+  }
+}
+

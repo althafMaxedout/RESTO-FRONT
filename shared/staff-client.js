@@ -1,4 +1,4 @@
-import { apiFetch } from "./api-fetch.js";
+import { apiFetch, isDevTunnelPage } from "./api-fetch.js";
 function describe(value) {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(describe).join(" ");
@@ -8,7 +8,7 @@ function describe(value) {
     key.replaceAll("_", " ") + " · " + describe(detail)).join(" ");
 }
 
-export function createClient(storageKey) {
+export function createClient(storageKey, { devTunnelSession = false } = {}) {
   let token = sessionStorage.getItem(storageKey);
   const listeners = new Set();
 
@@ -32,7 +32,7 @@ export function createClient(storageKey) {
       response = await apiFetch("/api/" + path, {
         method, signal, headers,
         body: payload === undefined ? undefined : JSON.stringify(payload),
-      });
+      }, { devTunnelSession });
     } catch (error) {
       if (error.name === "AbortError") throw error;
       throw new Error("Unable to connect to the restaurant server.");
@@ -40,6 +40,9 @@ export function createClient(storageKey) {
     const json = response.headers.get("Content-Type")?.includes("application/json");
     const body = json ? await response.json() : null;
     if (!response.ok) {
+      if (response.status === 401 && !json && devTunnelSession && isDevTunnelPage()) {
+        throw Object.assign(new Error("Reopen the private VS Code link and sign in to the tunnel again."), { status: 401 });
+      }
       if (response.status === 401 && requestToken && token === requestToken) {
         save(null);
         listeners.forEach(listener => listener("Your session ended. Sign in again."));

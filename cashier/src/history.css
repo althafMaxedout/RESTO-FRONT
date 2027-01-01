@@ -218,12 +218,15 @@
   .history-method { grid-area:3 / 2; justify-self:end; }
   .history-placeholder .history-status { justify-self:end; }
   .cashier .history dialog:has(.history-mobile-receipt) {
-    position:fixed; inset:0; width:100%; max-width:none; max-height:none;
-    height:100dvh; margin:0; border-radius:0; background:var(--panel);
-    padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));
+    position:fixed; inset:0; width:min(460px,calc(100% - 28px));
+    max-height:min(82dvh,calc(100dvh - 28px));
+    margin:auto; border-radius:var(--panel-radius); background:var(--panel);
+    padding:16px; overflow:hidden;
   }
-  .cashier .history dialog[open]:has(.history-mobile-receipt) { display:flex; flex-direction:column; }
-  .history-mobile-receipt { flex:1; }
+  .cashier .history dialog[open]:has(.history-mobile-receipt) {
+    display:grid; grid-template-rows:auto minmax(0,1fr);
+  }
+  .history-mobile-receipt { overflow:hidden; }
 }
 @media(max-width:760px) {
   .history { --small:clamp(14px,3.6vw,16px); }

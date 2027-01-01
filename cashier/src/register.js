@@ -3,7 +3,7 @@ import { createClient } from "../../shared/staff-client.js";
 import { newRequestId } from "../../shared/request-id.js";
 import { recordOnce } from "./transactions.js";
 
-export const client = createClient("restaurant-cashier-token");
+export const client = createClient("restaurant-cashier-token", { devTunnelSession: true });
 export const seatLabel = o => "Table " + o.table + " · Seat " + o.seat_number;
 export const payable = o => o.status === "open" && o.rounds.length > 0 &&
   o.rounds.every(r => ["served", "cancelled"].includes(r.status));
