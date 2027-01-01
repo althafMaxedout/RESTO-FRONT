@@ -80,7 +80,7 @@ export function Round({ batch, number, order, actions, permissions, zone, money 
   </section>;
 }
 
-export function PaymentNotes({ payment: p, money }) {
+function PaymentNotes({ payment: p, money }) {
   return <>
     {p.received && <small>{p.tender_amount !== p.amount && "Combined "}Cash received {money(p.received)} · Change {money(p.change)}</small>}
     {p.method !== "cash" && <small>Manually recorded {p.reference} {p.terminal && " · Terminal " + p.terminal}</small>}
@@ -125,7 +125,10 @@ export function Details({ order, data, actions, openOrders = null, paymentMessag
     <div className="bill-lines">
       {order.rounds.map((batch, index) => <Round batch={batch} key={batch.id} number={index+1} order={order} actions={actions}
         permissions={permissions} zone={restaurant.time_zone} money={format}/>)}
-      <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
+      {order.payments.length > 0 && <section className="bill-payments" aria-label="Payment details">
+        <h3>Payment details</h3>
+        <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
+      </section>}
     </div>
     <div className="bill-foot">
       {paymentMessage !== null && <p className="payment-status" role="status">{paymentMessage}</p>}

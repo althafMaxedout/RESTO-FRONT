@@ -255,6 +255,7 @@
 .cashier dialog .bill-actions button { font-size:16px; min-height:44px; }
 
 .payment-line { font-size:.94rem }
+.bill-payments h3 { padding:12px 0 8px; }
 .cashier dialog { color:var(--ink); width:min(460px,95vw); max-height:90dvh; margin:auto; border:none; border-radius:16px; padding:20px; box-shadow:0 22px 66px #14203742; overflow:auto }
 .cashier dialog::backdrop { background:#0f1b2c80 }
 .cashier dialog[open] { display:grid; gap:13px }

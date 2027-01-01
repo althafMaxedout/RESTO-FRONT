@@ -19,6 +19,11 @@ const orders = tables.map(({ number }) => ({ id:number, table:number, service_ta
   opened_at:now, status:"open", collected:"0.00", total:"125.00", outstanding:"125.00", events:[], payments:[],
   rounds:[{ id:number, created_at:now, status:number===3?"submitted":"served",
     items:[{ id:1, name:"Coffee", quantity:1, unit_price:"125.00", line_total:"125.00", addons:[], settled_quantity:0 }] }] }));
+const cashPayment = {id:101, method:"cash", amount:"75.00", collection:201, operator:user.username, at:now,
+  received:"80.00", change:"5.00", tender_amount:"75.00"};
+const paidBill = {...orders[0],id:101,status:"paid",closed_at:now,paid_amount:"125.00",
+  payments:[cashPayment,{id:102,method:"upi",amount:"50.00",collection:202,operator:user.username,at:now,reference:"UPI-9001"}]};
+const partPaidBill = {...orders[1],id:102,payment_status:"partial",collected:"75.00",outstanding:"50.00",payments:[cashPayment]};
 const errors = [];
 let sends = 0;
 let offline = false;
@@ -59,6 +64,9 @@ await context.route("**/*", async route => {
     added++;
     return route.fulfill({status:204});
   }
+  if (path === "/api/orders/101/") return json(paidBill);
+  if (path === "/api/orders/" && url.searchParams.get("status") === "paid") return list([paidBill]);
+  if (path === "/api/orders/" && url.searchParams.get("payment") === "partial") return list([partPaidBill]);
   if (path === "/api/orders/") return list(orders);
   if (path === "/api/orders/1/receipt/") return json({bill:orders[0],details:{...shop, zone:shop.time_zone, cashier:user.username}, issued:now});
   if (path === "/api/collections/") {
@@ -217,7 +225,21 @@ try {
       await openAccount();
       assert.equal(await account.getByRole("button",{name:/^Notifications/}).count(),0);
       await click("Add products");
-      await page.getByRole("heading",{name:"Menu products",exact:true}).waitFor();
+      await page.getByText("No menu products yet.").waitFor();
+      await btn("Billing").click();
+      const catalogPath = url => url.pathname === "/api/products/";
+      const catalogResponse = Promise.withResolvers();
+      await page.route(catalogPath, async route => {
+        await catalogResponse.promise;
+        return route.fallback();
+      });
+      await openAccount();
+      await click("Add products");
+      await page.getByText("No menu products yet.").waitFor();
+      const catalogUpdate = page.waitForResponse(response => catalogPath(new URL(response.url())));
+      catalogResponse.resolve();
+      await catalogUpdate;
+      await page.unroute(catalogPath);
       await click("Add product");
       await page.getByLabel("Product name").waitFor();
       await click("Close");
@@ -228,14 +250,28 @@ try {
     }
     if (width === 1366 || width === 390) {
       await btn("History").click();
-      await page.getByText("Closed bills",{exact:true}).waitFor();
+      await page.getByRole("heading",{name:"Bill history",exact:true}).waitFor();
       const loaded = () => page.locator('.history-list[aria-busy=false]').waitFor();
-      const controls = () => page.locator(".history-tabs button,.history-tools input,.history-tools button")
+      const controls = () => page.locator(".history-tools input,.history-tools button")
         .evaluateAll(elements => elements.map(el => {
           const { x,y,width,height } = el.getBoundingClientRect();
           return [x,y,width,height];
         }));
       await loaded();
+      await btn("Billing").click();
+      const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "paid";
+      const historyResponse = Promise.withResolvers();
+      await page.route(closedBillsPath, async route => {
+        await historyResponse.promise;
+        return route.fallback();
+      });
+      await btn("History").click();
+      await page.locator(".history-row").first().waitFor();
+      assert.equal(await page.getByText("Loading history…",{exact:true}).count(),0);
+      await page.locator('.history-list[aria-busy=true]').waitFor();
+      historyResponse.resolve();
+      await loaded();
+      await page.unroute(closedBillsPath);
       const initialControls = await controls();
       await btn("Filters").click();
       const fields = page.locator("#history-filters");
@@ -271,15 +307,29 @@ try {
       await btn("Reset").click();
       await loaded();
       assert.deepEqual(await controls(),initialControls);
-      await btn("Payment details").click();
-      await page.getByText("Payment allocations",{exact:true}).waitFor();
-      assert.deepEqual(await controls(),initialControls);
+      const billRows = page.locator(".history-row");
+      assert.equal(await billRows.count(),1);
+      await billRows.getByText("Cash + UPI",{exact:true}).waitFor();
+      await billRows.first().click();
+      const billDetails = page.getByRole("dialog",{name:"Bill details"});
+      const paymentDetails = billDetails.getByRole("region",{name:"Payment details"});
+      await paymentDetails.getByText(/Transaction #201/).waitFor();
+      await paymentDetails.getByText(/UPI-9001/).waitFor();
+      await billDetails.getByRole("button",{name:"Receipt",exact:true}).waitFor();
+      assert.equal(await paymentDetails.locator(".payment-line").count(),2);
+      await btn("Close").click();
+
       await btn("Filters").click();
-      assert.equal(await fields.getByRole("button",{name:/^Status,/}).count(),0);
+      await btn("Status, Paid").click();
+      await page.getByRole("option",{name:"Part paid"}).click();
+      await btn("Apply filters").click();
+      await loaded();
+      await billRows.getByText("Bill #102",{exact:true}).waitFor();
+      await billRows.getByText("Part paid",{exact:true}).waitFor();
       await fit();
-      await btn("Close filters").click();
-      await btn("Bills").click();
-      await page.getByText("Closed bills",{exact:true}).waitFor();
+      await btn("Clear search").click();
+      await loaded();
+      await billRows.getByText("Bill #101",{exact:true}).waitFor();
       assert.deepEqual(await controls(),initialControls);
 
       // Exercise the last round of a scrolled bill without touching a live register.
