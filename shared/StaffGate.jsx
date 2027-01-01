@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, loginAction = null,
+export function StaffGate({ client, title, hint, initials, role, paths, allowEmail, className, loginAction = null, reconnectHref,
   sessionFallback = <p role="status">Checking your session…</p>, children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(client.hasSession);
   const [message, setMessage] = useState("");
+  const [connectionError, setConnectionError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState(false);
   const authenticate = profile => {
@@ -16,16 +17,19 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
   useEffect(() => client.onExpired(detail => {
     setUser(null);
     setMessage(detail);
+    setConnectionError(false);
   }), [client]);
 
   useEffect(() => {
     if (!client.hasSession()) return;
     const controller = new AbortController();
-    client.request(paths.profile, { signal: controller.signal })
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    client.request(paths.profile, { signal })
       .then(data => { if (!controller.signal.aborted) authenticate(data); })
       .catch(error => {
         if (controller.signal.aborted) return;
-        client.save(null);
+        if (error.code !== "connection") client.save(null);
+        setConnectionError(error.code === "connection");
         setMessage(error.message);
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -39,17 +43,20 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
     const key = email ? "email" : "username";
     setBusy(true);
     setMessage("");
+    setConnectionError(false);
+    const signal = AbortSignal.timeout(15000);
     try {
       const session = await client.request(paths.login, {
-        authenticated: false, method: "POST",
+        authenticated: false, method: "POST", signal,
         payload: { [key]: data.get("login"), password: data.get("password"), role },
       });
       client.save(session.token);
-      const profile = await client.request(paths.profile);
+      const profile = await client.request(paths.profile, { signal });
       authenticate(profile);
     } catch (error) {
-      client.save(null);
+      if (error.code !== "connection") client.save(null);
       form.elements.password.value = "";
+      setConnectionError(error.code === "connection");
       setMessage(error.message);
     } finally {
       setBusy(false);
@@ -79,6 +86,7 @@ export function StaffGate({ client, title, hint, initials, role, paths, allowEma
             <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={256} required /></label>
             {message && <p className="error-message" role="alert">{message}</p>}
             <button className="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+            {connectionError && reconnectHref && <a className="text-action" href={reconnectHref}>Reconnect to VS Code</a>}
             {allowEmail && <button className="text-action" type="button" onClick={() => setEmail(!email)} disabled={busy}>
               {email ? "Use username" : "Use email"}
             </button>}

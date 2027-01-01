@@ -1,4 +1,5 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
+import { isDevTunnelPage } from "../../shared/api-fetch.js";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Check, ChevronDown, CircleAlert, ClipboardList, CloudOff, Download, Fullscreen, Clock3,
   LogOut, MonitorCog, PackagePlus, Palette, RefreshCw, X } from "lucide-react";
@@ -17,6 +18,7 @@ import { useInstall } from "./install.js";
 import { AppearancePanel, useCashierAppearance } from "./Appearance.jsx";
 import "@fontsource-variable/geist";
 
+const reconnectHref = isDevTunnelPage() ? "/?reconnect=1" : undefined;
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
 const links = [
   { label: "Billing", text: "Billing", Icon: CounterIcon },
@@ -239,7 +241,7 @@ function Register({ user, signOut, appearance }) {
           </button>
         </div>
       </header>
-      {sync.error && <div className="alert" role="alert"><CloudOff size={17}/>Data may be stale. {sync.error}<button onClick={sync.refresh}>Reconnect</button></div>}
+      {sync.error && <div className="alert" role="alert"><CloudOff size={17}/>Data may be stale. {sync.error}<button onClick={() => reconnectHref ? location.assign(reconnectHref) : sync.refresh()}>Reconnect</button></div>}
       {actions.notice && <div className={actions.notice.error ? "alert" : "message"} role="status">
         {actions.notice.error ? <CircleAlert size={18}/> : <Check size={18}/>} {actions.notice.message}
         {actions.notice.bill && <button disabled={actions.busy} onClick={() => actions.print(actions.notice.bill)}>Print receipt</button>}
@@ -332,6 +334,7 @@ export default function App() {
 
   return <StaffGate loginAction={<ThemeToggle/>} client={client} className={"cashier palette-" + appearance.palette}
     role="cashier" paths={paths} initials="CA" title="Cashier"
+    reconnectHref={reconnectHref}
     sessionFallback={<RegisterLoading label="Checking your session" registerProps={appearance.registerProps}/>}
     hint="Use the cashier account set up by your restaurant admin." allowEmail>
     {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>

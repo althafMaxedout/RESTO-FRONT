@@ -78,7 +78,7 @@ test("an opted-in cashier can carry the private tunnel cookie on the same origin
   const [, tunnelOptions] = mock.mock.calls.at(-1).arguments;
   assert.equal(tunnelOptions.credentials, "same-origin");
   assert.equal(tunnelOptions.mode, "same-origin");
-  assert.equal(tunnelOptions.redirect, "error");
+  assert.equal(tunnelOptions.redirect, "manual");
 
   await apiFetch("/api/auth/login/");
   assert.equal(mock.mock.calls.at(-1).arguments[1].credentials, "omit");

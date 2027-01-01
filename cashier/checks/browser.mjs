@@ -1010,8 +1010,39 @@ try {
   const tunnelPage = await context.newPage();
   tunnelPage.setDefaultTimeout(5500);
   tunnelPage.on("pageerror",error => errors.push(error.message));
-  await context.addCookies([{name:"test-tunnel-session",value:"authorized",url:tunnelOrigin,secure:true,httpOnly:true}]);
   await tunnelPage.goto(tunnelOrigin);
+  await tunnelPage.evaluate(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = milliseconds => timeout(milliseconds === 15000 ? 100 : milliseconds);
+  });
+  const loginRoute = tunnelOrigin + "/api/auth/login/";
+  let releaseLogin;
+  await tunnelPage.route(loginRoute, route => new Promise(resolve => {
+    releaseLogin = async () => {
+      await route.abort().catch(() => {});
+      resolve();
+    };
+  }), { times: 1 });
+  await tunnelPage.getByLabel("Username").fill(user.username);
+  await tunnelPage.getByLabel("Password").fill("browser-check-fixture");
+  const firstLogin = tunnelPage.waitForRequest(loginRoute);
+  await tunnelPage.getByRole("button",{name:"Sign in",exact:true}).click();
+  await firstLogin;
+  await tunnelPage.getByRole("alert").getByText("The restaurant server took too long to respond. Try again.").waitFor();
+  assert(await tunnelPage.getByRole("button",{name:"Sign in",exact:true}).isEnabled());
+  await releaseLogin();
+
+  await tunnelPage.goto(tunnelOrigin);
+  await tunnelPage.getByLabel("Username").fill(user.username);
+  await tunnelPage.getByLabel("Password").fill("browser-check-fixture");
+  await tunnelPage.getByRole("button",{name:"Sign in",exact:true}).click();
+  const reconnect = tunnelPage.getByRole("link",{name:"Reconnect to VS Code",exact:true});
+  await reconnect.waitFor();
+  assert.equal(await reconnect.getAttribute("href"),"/?reconnect=1");
+
+  await context.addCookies([{name:"test-tunnel-session",value:"authorized",url:tunnelOrigin,secure:true,httpOnly:true}]);
+  await reconnect.click();
+  assert.equal(new URL(tunnelPage.url()).search,"?reconnect=1");
   await tunnelPage.getByLabel("Username").fill(user.username);
   await tunnelPage.getByLabel("Password").fill("browser-check-fixture");
   await tunnelPage.getByRole("button",{name:"Sign in",exact:true}).click();

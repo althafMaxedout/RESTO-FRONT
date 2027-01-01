@@ -27,21 +27,25 @@ export function createClient(storageKey, { devTunnelSession = false } = {}) {
     const requestToken = authenticated && token;
     if (requestToken) headers.Authorization = "Token " + requestToken;
     if (payload !== undefined) headers["Content-Type"] = "application/json";
-    let response;
+    let response, json, body;
     try {
       response = await apiFetch("/api/" + path, {
         method, signal, headers,
         body: payload === undefined ? undefined : JSON.stringify(payload),
       }, { devTunnelSession });
+      json = response.headers.get("Content-Type")?.includes("application/json");
+      body = json ? await response.json() : null;
     } catch (error) {
+      if (signal?.aborted && signal.reason?.name === "TimeoutError") {
+        throw Object.assign(new Error("The restaurant server took too long to respond. Try again."), { code: "connection" });
+      }
       if (error.name === "AbortError") throw error;
-      throw new Error("Unable to connect to the restaurant server.");
+      throw Object.assign(new Error("Unable to connect to the restaurant server."), { code: "connection" });
     }
-    const json = response.headers.get("Content-Type")?.includes("application/json");
-    const body = json ? await response.json() : null;
     if (!response.ok) {
-      if (response.status === 401 && !json && devTunnelSession && isDevTunnelPage()) {
-        throw Object.assign(new Error("Reopen the private VS Code link and sign in to the tunnel again."), { status: 401 });
+      if (devTunnelSession && isDevTunnelPage() &&
+          (response.type === "opaqueredirect" || (response.status === 401 && !json))) {
+        throw Object.assign(new Error("Reconnect to the private VS Code link to continue."), { code: "connection" });
       }
       if (response.status === 401 && requestToken && token === requestToken) {
         save(null);
