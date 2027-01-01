@@ -9,6 +9,7 @@ import { client, amountLabel, dateTime } from "./register.js";
 import { Details } from "./Workspace.jsx";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
 import { minor } from "./money.js";
+import { firstHistoryPage, historyPath } from "./history-cache.js";
 
 /** @type {Array<[import("lucide-react").LucideIcon, string, string]>} */
 const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card","Card"]];
@@ -30,7 +31,7 @@ export function History({ data, actions, recentHistory }) {
   </div>;
 }
 
-function HistorySearch({ request, zone, load, number, setNumber }) {
+function HistorySearch({ request, zone, load, number, setNumber, empty }) {
   const { query } = request;
   const [expanded, toggle] = useState(false);
   const input = useRef(null);
@@ -57,7 +58,7 @@ function HistorySearch({ request, zone, load, number, setNumber }) {
   function reset() {
     setNumber("");
     toggle(false);
-    load(defaultRequest());
+    load({ ...firstHistoryPage });
   }
   return <>
     <form className="history-tools" role="search" onSubmit={e => {
@@ -77,7 +78,9 @@ function HistorySearch({ request, zone, load, number, setNumber }) {
       <button type="submit" className="primary" aria-label="Search"><Search/><span>Search</span></button>
     </form>
     <div className="history-summary">
-      <small>{summary || "Paid bills · All methods · All dates"}</small>
+      <small role={empty ? "status" : undefined}>
+        {empty ? "No matching bills" : summary || "Paid bills · All methods · All dates"}
+      </small>
       {summary && <button type="button" onClick={reset}>Clear search</button>}
     </div>
     {expanded && <HistoryFilters query={query} methods={methods} zone={zone}
@@ -105,88 +108,77 @@ function BillRow({ order, zone, money }) {
   </>;
 }
 
-function defaultRequest() {
-  return { query:"status=paid", page:1 };
-}
-
-function historyPath({ page, query }) {
-  const params = new URLSearchParams("page=" + page + "&" + query);
-  if (params.get("status") === "partial") {
-    params.set("status","open");
-    params.set("payment","partial");
-  }
-  return "orders/?" + params;
+function EmptyBillRows() {
+  return [0, 1].map(index => <div key={index} className="history-row history-placeholder" aria-hidden="true">
+    <span className="history-icon"/>
+    <span className="history-location"><span className="loading-line"/><small className="loading-line short"/></span>
+    <span className="history-when"><span className="loading-line"/><small className="loading-line short"/></span>
+    <span className="history-status"/>
+    <strong><span className="loading-line amount"/></strong>
+    <span className="history-chevron"/>
+  </div>);
 }
 
 function Ledger({ data, actions, recentHistory }) {
   const money = useBillMoney(data.restaurant.currency);
-  const [request, load] = useState(defaultRequest);
-  const [result, setResult] = useState(() => {
-    const rows = recentHistory.get(historyPath(request));
-    return rows ? { request, rows } : null;
-  });
+  const [request, load] = useState(firstHistoryPage);
+  const [result, setResult] = useState(null);
   const [number, setNumber] = useState("");
   const [bill, view] = useState(null);
   const listRef = useRef(null);
-  const [error, fail] = useState("");
-  const [loading, wait] = useState(true);
+  const [detailError, fail] = useState("");
   const { page } = request;
+  const { version } = data;
+  const path = historyPath(request);
   useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
-    wait(true);
-    const path = historyPath(request);
-    client.request(path, { signal })
-      .then(rows => {
-        if (!signal.aborted) {
-          if (path === historyPath(defaultRequest())) recentHistory.set(path, rows);
-          setResult({ request, rows });
-          fail("");
-        }
-      })
-      .catch(e => { if (!controller.signal.aborted) fail(e.message); })
-      .finally(() => { if (!controller.signal.aborted) wait(false); });
-    return () => controller.abort();
-  }, [request, data.version, recentHistory]);
+    let active = true;
+    recentHistory.read(path, version).then(
+      rows => { if (active) setResult({ request, version, rows }); },
+      error => { if (active) setResult({ request, version, error }); },
+    );
+    return () => { active = false; };
+  }, [request, path, version, recentHistory]);
 
   async function open(id) {
+    fail("");
     try { view(await client.request("orders/" + id + "/")); }
     catch (e) { fail(e.message); }
   }
   function change(next) {
     if (listRef.current) listRef.current.scrollTop = 0;
     fail("");
-    wait(true);
-    const rows = recentHistory.get(historyPath(next));
-    if (rows) setResult({ request:next, rows });
     load(next);
   }
-  const current = error ? null : result;
-  const rows = current?.rows;
-  const pending = loading && result?.request !== request;
+  const current = result?.request === request && result.version === version ? result : null;
+  const error = current?.error;
+  const denied = error?.status === 401 || error?.status === 403;
+  const rows = denied ? null : current?.rows ?? recentHistory.get(path);
+  const loading = !current;
+  const empty = rows?.results.length === 0;
   return <>
     <section className="box history-panel">
       <header className="history-title">
         <h2>Bill history</h2>
-        <span role="status">{rows?.count ?? (loading ? "…" : "—")}</span>
+        <span role="status" aria-label={loading && !rows ? "Loading bill history" : undefined}>
+          {rows?.count}
+        </span>
       </header>
       <HistorySearch request={request} zone={data.restaurant.time_zone} load={change}
-        number={number} setNumber={setNumber}/>
-      {error && <p className="alert" role="alert">{error}</p>}
+        number={number} setNumber={setNumber} empty={empty}/>
+      {(error || detailError) && <p className="alert" role="alert">{error?.message || detailError}</p>}
       <div ref={listRef} className="history-list" role="region" aria-label="Bill results" tabIndex={0}
-        aria-busy={loading} inert={pending && !!rows}>
-        {!error && rows?.results.map(row => <button key={row.id} className="history-row"
+        aria-busy={loading}>
+        {rows?.results.map(row => <button key={row.id} className="history-row"
           aria-haspopup="dialog" onClick={() => open(row.id)}>
           <span className="history-icon"><ReceiptText/></span>
           <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>
           <ChevronRight className="history-chevron"/>
         </button>)}
-        {!error && !rows && loading && <p role="status" className="empty-pos">Loading history…</p>}
-        {!error && rows?.results.length === 0 && <p className="empty-pos">No matching records.</p>}
-        {!error && (rows?.previous || rows?.next) && <footer className="history-pages">
-          <button disabled={loading || !rows.previous} onClick={() => change({ ...request, page:page-1 })}><ChevronLeft/>Previous</button>
-          Page {current.request.page}
-          <button disabled={loading || !rows.next} onClick={() => change({ ...request, page:page+1 })}>Next<ChevronRight/></button>
+        {(!rows || empty) && <EmptyBillRows/>}
+        {(rows?.previous || rows?.next) && <footer className="history-pages">
+          <button disabled={!rows.previous} onClick={() => change({ ...request, page:page-1 })}><ChevronLeft/>Previous</button>
+          Page {page}
+          <button disabled={!rows.next} onClick={() => change({ ...request, page:page+1 })}>Next<ChevronRight/></button>
         </footer>}
       </div>
     </section>

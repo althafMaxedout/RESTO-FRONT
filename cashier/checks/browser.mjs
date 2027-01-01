@@ -24,6 +24,7 @@ const cashPayment = {id:101, method:"cash", amount:"75.00", collection:201, oper
 const paidBill = {...orders[0],id:101,status:"paid",closed_at:now,paid_amount:"125.00",
   payments:[cashPayment,{id:102,method:"upi",amount:"50.00",collection:202,operator:user.username,at:now,reference:"UPI-9001"}]};
 const partPaidBill = {...orders[1],id:102,payment_status:"partial",collected:"75.00",outstanding:"50.00",payments:[cashPayment]};
+const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "paid";
 const errors = [];
 let sends = 0;
 let offline = false;
@@ -134,9 +135,30 @@ try {
       assert.deepEqual(await layout(),billingLayout);
       assert.equal(await page.getByText("Loading register…",{exact:true}).count(),0);
 
+      const emptyHistory = Promise.withResolvers();
+      const warmedHistory = page.waitForRequest(request => closedBillsPath(new URL(request.url())));
+      await page.route(closedBillsPath, async route => {
+        await emptyHistory.promise;
+        return route.fulfill({json:{count:0,results:[],previous:null,next:null}});
+      });
       registerResponse.resolve();
       await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.deepEqual(await layout(),billingLayout);
+      await warmedHistory;
+      try {
+        await btn("History").click();
+        const results = page.getByRole("region",{name:"Bill results"});
+        await results.locator(".history-placeholder").first().waitFor();
+        assert.equal(await results.locator(".history-placeholder").count(),2);
+        assert.equal(await results.locator("button.history-row").count(),0);
+        assert.equal(await results.getAttribute("aria-busy"),"true");
+      } finally {
+        emptyHistory.resolve();
+      }
+      await page.getByText("No matching bills",{exact:true}).waitFor();
+      assert.equal(await page.locator(".history-placeholder").count(),2);
+      await btn("Billing").click();
+      await page.unroute(closedBillsPath);
       await page.unroute("**/api/me/");
       await page.unroute("**/api/register/");
       assert.equal(await page.locator(".staff-login,.empty-billing").count(),0);
@@ -329,15 +351,14 @@ try {
         }));
       await loaded();
       await btn("Billing").click();
-      const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "paid";
       const historyResponse = Promise.withResolvers();
       await page.route(closedBillsPath, async route => {
         await historyResponse.promise;
         return route.fallback();
       });
       await btn("History").click();
-      await page.locator(".history-row").first().waitFor();
-      assert.equal(await page.getByText("Loading history…",{exact:true}).count(),0);
+      await page.locator("button.history-row").getByText("Bill #101",{exact:true}).waitFor();
+      assert.equal(await page.locator(".history-placeholder").count(),0);
       await page.locator('.history-list[aria-busy=true]').waitFor();
       historyResponse.resolve();
       await loaded();
@@ -377,7 +398,7 @@ try {
       await btn("Reset").click();
       await loaded();
       assert.deepEqual(await controls(),initialControls);
-      const billRows = page.locator(".history-row");
+      const billRows = page.locator("button.history-row");
       assert.equal(await billRows.count(),1);
       await billRows.getByText("Cash + UPI",{exact:true}).waitFor();
       await billRows.first().click();

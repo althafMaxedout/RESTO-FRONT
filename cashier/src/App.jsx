@@ -10,6 +10,7 @@ import { Tables } from "./Operations.jsx";
 import { LiveOrders } from "./Workspace.jsx";
 import Products from "./Products.jsx";
 import { History } from "./History.jsx";
+import { createHistoryCache, firstHistoryPage, historyPath } from "./history-cache.js";
 import Receipt from "./Receipt.jsx";
 import { useInstall } from "./install.js";
 import "@fontsource-variable/geist";
@@ -144,8 +145,16 @@ function Register({ user, signOut }) {
   const tables = data?.permissions.view_tables;
   const products = data?.permissions.add_products;
   const viewTotals = data?.permissions.view_totals;
-  // Reuse previously viewed rows only within this cashier's current access scope.
-  const recentHistory = useMemo(() => new Map(), [user.id, shop.id, viewTotals]);
+  // Bill pages are kept in memory for this signed-in register.
+  const recentHistory = useMemo(createHistoryCache, [user.id, shop.id, viewTotals]);
+  const registerVersion = data?.version;
+  useEffect(() => () => recentHistory.clear(), [recentHistory]);
+  useEffect(() => {
+    const path = historyPath(firstHistoryPage);
+    if (registerVersion != null && !recentHistory.get(path)) {
+      void recentHistory.read(path, registerVersion).catch(() => {});
+    }
+  }, [registerVersion, recentHistory]);
   const recentCatalog = useMemo(() => ({ firstPage:null }), [user.id, shop.id, products]);
   const visible = links.filter(({label}) => label !== "Tables & seats" || tables);
   const canVisit = target => target === "Device settings" || (target === "Add products" && products) ||
