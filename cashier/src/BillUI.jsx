@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Copy } from "lucide-react";
 
 // Preserve fractional charges while omitting the redundant fraction on whole amounts.
 export function useBillMoney(currency) {
@@ -6,6 +7,16 @@ export function useBillMoney(currency) {
     ...(currency ? { style: "currency", currency } : {}),
     minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format, [currency]);
+}
+
+export function AmountDue({ amount, label = "Amount due", supportsSplit, splitReady = false, onSplit = null }) {
+  return <div className="due">
+    <span>{label}</span>
+    <strong><span style={{ fontSize: "min(1em, " + 145 / amount.length + "cqw)" }}>{amount}</span></strong>
+    {(supportsSplit || splitReady) && <button type="button" aria-haspopup="dialog" disabled={!onSplit} onClick={onSplit}>
+      <Copy size={18}/>{splitReady ? "Edit split" : "Split bill"}
+    </button>}
+  </div>;
 }
 
 export function TableIcon({ size = 24, strokeWidth = 1.65 }) {

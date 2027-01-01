@@ -1,6 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3, Copy, Banknote } from "lucide-react";
-import { tableSeat, useBillMoney } from "./BillUI.jsx";
+import { useEffect, useState } from "react";
+import { Check, Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3, Banknote } from "lucide-react";
+import { AmountDue, tableSeat, useBillMoney } from "./BillUI.jsx";
 import { OrderQueue } from "./OrderQueue.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
@@ -30,7 +30,7 @@ function Transfer({ order, actions, tables, close }) {
       {available.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
     </select></label>
     <button className="primary" disabled={actions.busy || !available.some(s => String(s.id) === target)} onClick={() => {
-      close(); actions.change("orders/" + order.id + "/transfer/", "POST", { seat_id: Number(target) });
+      close(); actions.change("orders/" + order.id + "/transfer/", "POST", { seat_id: Number(target) }, "Order transferred.");
     }}>Confirm transfer</button>
   </Modal>;
 }
@@ -43,14 +43,16 @@ function ItemPhoto({ url }) {
 
 export function Round({ batch, number, order, actions, permissions, zone, money }) {
   const next = steps[batch.status];
+  // Only replace controls that were on screen. Older served rounds stay compact.
+  const [hadControls] = useState(Boolean(next) && order.status === "open");
   const [reason, set] = useState(null);
   function update(status, note = "") {
     actions.change("orders/" + order.id + "/rounds/" + batch.id + "/", "PATCH", { status, reason: note });
   }
   return <section className={"round " + batch.status}>
-    <div className="pair round-info" title={dateTime(batch.created_at, zone)}>
+    <div className="pair round-info" aria-live="polite" aria-atomic="true" title={dateTime(batch.created_at, zone)}>
       <span>Round {number}</span>
-      {batch.status !== "served" && <span className={"tag " + (next ? "amber" : "")}>{batch.status}</span>}
+      {batch.status !== "served" && <span className={"tag " + (next ? "amber" : "")}>{batch.status === "submitted" ? "Placed" : batch.status}</span>}
     </div>
     {batch.items.map(line => <div className="line" key={line.id}>
       <ItemPhoto url={line.image_url} key={line.image_url}/>
@@ -62,9 +64,12 @@ export function Round({ batch, number, order, actions, permissions, zone, money 
     </div>)}
     {batch.note && <p className="note">{batch.note}</p>}
     {batch.reason && <p>Cancelled · {batch.reason}</p>}
-    {order.status === "open" && next && <div className="row">
+    {order.status === "open" && next && <div className="round-actions">
       <button className="primary" disabled={actions.busy} onClick={() => update(next[0])}>{next[1]}</button>
       {permissions.cancel && <button className="danger" disabled={actions.busy} onClick={() => set("")}>Cancel round</button>}
+    </div>}
+    {hadControls && batch.status === "served" && <div className="round-actions" role="status">
+      <span><Check size={17}/>Served</span>
     </div>}
     {reason !== null && <Modal title={"Cancel round " + number + "?"} close={() => set(null)} busy={actions.busy}>
       <label>Reason<textarea value={reason} onChange={e => set(e.target.value)} maxLength={300}/></label>
@@ -91,7 +96,7 @@ function PaymentTrail({ payments, zone }) {
   </div>);
 }
 
-export function Details({ order, data, actions, splitAction = null, splitActive = false, openOrders = null }) {
+export function Details({ order, data, actions, openOrders = null }) {
   const [transfer, show] = useState(false);
   const [adding, add] = useState(false);
   const { restaurant, permissions } = data;
@@ -124,11 +129,9 @@ export function Details({ order, data, actions, splitAction = null, splitActive 
     </div>
     <div className="bill-foot">
       <div className="pair grand-total"><span>Total</span><strong>{format(order.total)}</strong></div>
-      {(splitAction || canPrint) && <div className="bill-actions">
-        {splitAction && <button onClick={splitAction} aria-expanded={splitActive} disabled={actions.busy}>
-          <Copy size={20}/>Split bill</button>}
-        {canPrint && <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={20}/>
-          {order.status === "paid" ? "Receipt" : "Print bill"}</button>}
+      {canPrint && <div className="bill-actions">
+        <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={20}/>
+          {order.status === "paid" ? "Receipt" : "Print bill"}</button>
       </div>}
     </div>
     </div>
@@ -137,14 +140,7 @@ export function Details({ order, data, actions, splitAction = null, splitActive 
   </>;
 }
 
-const narrow = window.matchMedia("(max-width: 949px)");
-function subscribe(listener) {
-  narrow.addEventListener("change", listener);
-  return () => narrow.removeEventListener("change", listener);
-}
-
-export function LiveOrders({ data, selected, select, actions }) {
-  const compact = useSyncExternalStore(subscribe, () => narrow.matches);
+export function LiveOrders({ data, selected, select, actions, compact }) {
   const [sheet, showSheet] = useState(false);
   const orders = [...data.orders].sort((a,b) =>
     Number(submitted(b)) - Number(submitted(a)) || b.rounds.at(-1)?.id - a.rounds.at(-1)?.id);
@@ -167,44 +163,44 @@ export function LiveOrders({ data, selected, select, actions }) {
 
 function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const [payment, pay] = useState(false);
-  const [split, setSplit] = useState(null);
   const money = useBillMoney(data.restaurant.currency);
   const { restaurant, permissions } = data;
   const methods = restaurant.payment_methods;
-  const canCollect = permissions.collect && payable(order) && methods.length > 0;
-  const others = canCollect ? data.orders.filter(o => o.id !== order.id && payable(o)) : [];
-  const canSplit = canCollect && (restaurant.partial_payments ||
+  const collectionEnabled = permissions.collect && methods.length > 0;
+  const canCollect = collectionEnabled && payable(order);
+  const others = collectionEnabled ? data.orders.filter(o => o.id !== order.id && payable(o)) : [];
+  const supportsSplit = collectionEnabled && (restaurant.partial_payments ||
     (restaurant.split_payments && (others.length > 0 || methods.length > 1)));
   const paying = compact && payment && canCollect;
   const blocked = actions.busy || !!actions.pending.length;
   useEffect(() => {
-    if (!canCollect) { pay(false); setSplit(null); }
+    if (!canCollect) pay(false);
   }, [canCollect]);
-  function begin(splitBill) { setSplit(splitBill ? "edit" : null); pay(true); }
   const unavailable = !permissions.collect ? "Collection requires manager permission." :
     !payable(order) ? "Serve or cancel every round before collecting payment." : "No payment methods enabled.";
   return <>
-    {!paying && <section className="box detail">
-      <Details order={order} actions={actions} data={data} openOrders={openOrders}
-        splitActive={split === "edit"} splitAction={canSplit ? () => begin(true) : null}/>
+    {!paying && <section className="box detail" aria-busy={actions.saving}>
+      <Details order={order} actions={actions} data={data} openOrders={openOrders}/>
       {compact && (canCollect ?
-        <button className="primary collect-now" disabled={blocked} onClick={() => begin(false)}>
+        <button className="primary collect-now" disabled={blocked} onClick={() => pay(true)}>
           Collect {money(order.outstanding)}</button> :
         <div className="waiting">{unavailable}</div>)}
     </section>}
     {paying && <div className="payment-view">
-      <button aria-label="Back to order" onClick={() => { pay(false); setSplit(null); }}><ChevronLeft/>Payment</button>
+      <button aria-label="Back to order" onClick={() => pay(false)}><ChevronLeft/>Payment</button>
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
     {(!compact || paying) && <section className="box checkout" aria-label="Payment">
-      {!canCollect ? <div className="waiting">
-        <div className="due"><span>Amount due</span><strong>{money(order.outstanding)}</strong></div>
-        <div className="row"><Banknote size={22}/>{!payable(order) ? "Waiting for service" : "Payment unavailable"}</div>
-        <p>{unavailable}</p>
+      {!canCollect ? <div className="collection">
+        <div className="checkout-body waiting">
+          <AmountDue amount={money(order.outstanding)} supportsSplit={supportsSplit}/>
+          <div className="row"><Banknote size={22}/>{!payable(order) ? "Waiting for service" : "Payment unavailable"}</div>
+          <p>{unavailable}</p>
+        </div>
       </div> :
         <CollectionForm key={[order.id,order.outstanding,order.rounds.at(-1).id,...methods,
           restaurant.partial_payments,restaurant.split_payments].join("-")}
-          order={order} others={others} split={split} setSplit={setSplit}
+          order={order} others={others} supportsSplit={supportsSplit}
           settings={restaurant} busy={blocked} record={actions.collect}/>}
     </section>}
   </>;

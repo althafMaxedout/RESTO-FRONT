@@ -129,9 +129,11 @@ export function useActions(user, sync) {
   const print = id => act(async () => {
     preview(await client.request("orders/" + id + "/receipt/", { method: "POST", signal: AbortSignal.timeout(15000) }));
   });
-  const change = (path, method, payload) => act(async () => {
+  const change = (path, method, payload, confirmation = "") => act(async () => {
     await client.request(path, { method, payload, signal: AbortSignal.timeout(15000) });
-    announce({ message: "Order updated." });
+    // Keep the previous step locked until the refreshed staff bill arrives.
+    freeze(sync.snapshot.version);
+    if (confirmation) announce({ message: confirmation });
   });
   function itemsAdded(id) {
     freeze(sync.snapshot.version);
@@ -158,5 +160,6 @@ export function useActions(user, sync) {
       ? { message: "Confirmed transaction #" + result.id + ".", bill: result.payments[0]?.order }
       : { message: "Request stopped. Check the drawer or external provider before recording another payment." });
   });
-  return { busy: busy || Boolean(sync.error) || settlingVersion === sync.snapshot?.version, notice, announce, change, itemsAdded, collect, pending, reconcile, print, receipt, preview };
+  const saving = busy || settlingVersion === sync.snapshot?.version;
+  return { busy: saving || Boolean(sync.error), saving, notice, announce, change, itemsAdded, collect, pending, reconcile, print, receipt, preview };
 }

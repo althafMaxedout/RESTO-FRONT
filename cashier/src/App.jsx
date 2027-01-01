@@ -1,5 +1,5 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Bell, Check, ChevronDown, CircleAlert, CloudOff, Download, Fullscreen, Clock3,
   LogOut, MonitorCog, PackagePlus, RefreshCw, X } from "lucide-react";
 import { CounterIcon, TableIcon } from "./BillUI.jsx";
@@ -21,7 +21,20 @@ const links = [
   { label: "History", text: "History", Icon: Clock3 },
 ];
 
+const narrow = window.matchMedia("(max-width: 949px)");
+function subscribeLayout(listener) {
+  narrow.addEventListener("change", listener);
+  return () => narrow.removeEventListener("change", listener);
+}
+
+function subscribeFullscreen(listener) {
+  document.addEventListener("fullscreenchange", listener);
+  return () => document.removeEventListener("fullscreenchange", listener);
+}
+
 function Register({ user, signOut }) {
+  const compact = useSyncExternalStore(subscribeLayout, () => narrow.matches);
+  const fullscreen = useSyncExternalStore(subscribeFullscreen, () => Boolean(document.fullscreenElement));
   const [requested, setPage] = useState("Billing");
   const [queueKey, resetQueue] = useState(0);
   const [selected, select] = useState(null);
@@ -71,6 +84,22 @@ function Register({ user, signOut }) {
     window.addEventListener("keydown",keyboard);
     return () => window.removeEventListener("keydown",keyboard);
   });
+
+  const connection = sync.error ? "Disconnected" : data ? "Online" : "Connecting";
+  const refreshButton = <button aria-label="Refresh" title={"Refresh · " + connection}
+    onClick={() => { sync.refresh(); showAccount(false); }}>
+    <RefreshCw size={18}/>Refresh{compact && " · " + connection}
+  </button>;
+  const productsButton = products && <button onClick={() => go("Add products")}
+    aria-current={page === "Add products" ? "page" : undefined}>
+    <PackagePlus size={18}/>Add products
+  </button>;
+  const screenButton = document.fullscreenEnabled && <button className="screen-control" onClick={async () => {
+    showAccount(false);
+    try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
+    catch { actions.announce({error:true,message:"Full screen unavailable."}); }
+  }}><Fullscreen size={18}/>{fullscreen ? "Exit full screen" : "Full screen"}</button>;
+
   return <div className="register">
     <div className="desk">
       <header className="pos-header">
@@ -80,6 +109,7 @@ function Register({ user, signOut }) {
             aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
             <Icon size={22} strokeWidth={1.75}/><span>{text}</span>
           </button>)}
+          {!compact && <>{refreshButton}{productsButton}{screenButton}</>}
         </nav>
         <div className="tools">
           {!!sync.notifications.length && <button title="Notifications" aria-label="Notifications" onClick={() => toggle(true)}>
@@ -102,7 +132,7 @@ function Register({ user, signOut }) {
       </div>)}
       <main className={onRegister ? "pos-content fixed" : "pos-content"} key={page}>
         {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
-          onRegister ? <LiveOrders key={queueKey} data={data} selected={selected} select={select} actions={actions}/> :
+          onRegister ? <LiveOrders key={queueKey} compact={compact} data={data} selected={selected} select={select} actions={actions}/> :
           page === "Add products" ? <Products actions={actions} shop={shop}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
           page === "Device settings" ? <section className="box preferences">
@@ -123,17 +153,11 @@ function Register({ user, signOut }) {
     </div>
     {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>
       <div className="pair"><div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div><ThemeToggle/></div>
-      <button onClick={() => { sync.refresh(); showAccount(false); }} aria-label="Refresh">
-        <RefreshCw size={18}/>Refresh · {sync.error ? "Disconnected" : data ? "Online" : "Connecting"}
-      </button>
+      {compact && refreshButton}
       <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({sync.notifications.length})</button>
-      {products && <button onClick={() => go("Add products")}><PackagePlus size={18}/>Add products</button>}
+      {compact && productsButton}
       <button onClick={() => go("Device settings")}><MonitorCog size={18}/>Device settings</button>
-      {document.fullscreenEnabled && <button onClick={async () => {
-        showAccount(false);
-        try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); }
-        catch { actions.announce({error:true,message:"Full screen unavailable."}); }
-      }}><Fullscreen size={18}/>{document.fullscreenElement ? "Exit full screen" : "Full screen"}</button>}
+      {compact && screenButton}
       <button className="danger" onClick={exit} disabled={actions.busy && !sync.error}><LogOut size={18}/>Sign out</button>
     </Modal>}
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>

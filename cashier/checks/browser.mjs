@@ -78,12 +78,23 @@ try {
     const btn = name => page.getByRole("button",{name,exact:true});
     const openAccount = () => btn("Cashier account").click();
     const refresh = async () => {
-      await openAccount();
+      if (mobile) await openAccount();
       await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/register/")), btn("Refresh").click()]);
     };
     await page.locator(".detail .bill-lines").waitFor();
     assert.equal(await page.locator(".operator img,.operator b").count(),0);
     assert.equal(await page.locator(".rail button[aria-current=page]").innerText(),"Billing");
+    const rail = page.locator(".rail");
+    const headerActions = async () => rail.locator('button[aria-label="History"] ~ button').allTextContents();
+    const fullscreenEnabled = await page.evaluate(() => document.fullscreenEnabled);
+    const screenLabels = fullscreenEnabled ? ["Full screen"] : [];
+    assert.deepEqual(await headerActions(),mobile ? [] : ["Refresh",...screenLabels]);
+    await openAccount();
+    const account = page.getByRole("dialog");
+    for (const name of ["Refresh", ...screenLabels]) {
+      assert.equal(await account.getByRole("button",{name,exact:true}).count(),mobile ? 1 : 0);
+    }
+    await btn("Close").click();
     if (width === 390) {
       await openAccount();
       await btn("Use dark theme").click();
@@ -102,6 +113,29 @@ try {
     await page.locator(".ticket").first().waitFor();
     assert.match(await page.locator(".ticket").first().innerText(),/Table 03/);
     assert.equal(await page.locator(".rail button[aria-label=Payments]").count(),0);
+    if (width === 1366) {
+      const selected = page.locator('.ticket[aria-pressed="true"]');
+      const other = page.locator('.ticket[aria-pressed="false"]').first();
+      const colors = ticket => ticket.evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor,style.color,getComputedStyle(el.querySelector("small")).color];
+      });
+      assert.equal(await page.locator(".ticket[title],.ticket [title]").count(),0);
+      for (const theme of ["light","dark"]) {
+        await other.hover();
+        const before = await colors(selected);
+        await selected.hover();
+        assert.deepEqual(await colors(selected),before,"Selected order lost contrast in "+theme+" mode");
+        const normal = await colors(other);
+        await other.hover();
+        const hovered = await colors(other);
+        assert.notEqual(hovered[0],normal[0]);
+        assert.equal(hovered[1],normal[1]);
+        await openAccount();
+        await btn(theme === "light" ? "Use dark theme" : "Use light theme").click();
+        await btn("Close").click();
+      }
+    }
     const filters = page.getByLabel("Order filters");
     await filters.selectOption("Payable");
     assert.equal(await page.locator(".ticket").count(), 2);
@@ -162,14 +196,20 @@ try {
       assert.equal(tableReads,reads);
       menuEnabled=true; itemsEnabled=false;
       await refresh();
+      await btn("Add products").waitFor();
+      assert.deepEqual(await headerActions(),["Refresh","Add products",...screenLabels]);
       await openAccount();
+      assert.equal(await account.getByRole("button",{name:"Add products",exact:true}).count(),0);
+      await btn("Close").click();
       await click("Add products");
+      assert.equal(await btn("Add products").getAttribute("aria-current"),"page");
       await click("Add product");
       await page.getByLabel("Product name").waitFor();
       await click("Close");
       tablesEnabled=true; menuEnabled=false;
       await refresh();
       await page.locator("button[aria-label='Tables & seats']").waitFor();
+      assert.equal(await btn("Add products").count(),0);
     }
     if (width === 1366 || width === 390) {
       await btn("History").click();
@@ -200,6 +240,51 @@ try {
       await fit();
       await btn("Bills").click();
       await page.getByText("Closed bills",{exact:true}).waitFor();
+
+      // Exercise the last round of a scrolled bill without touching a live register.
+      const active = structuredClone(orders[2]);
+      const last = active.rounds[0];
+      const previous = Array.from({ length: 8 }, (_,i) => ({ ...last, id: 10+i, status:"served" }));
+      active.rounds = [...previous, last];
+      const billsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open";
+      const roundPath = "**/api/orders/3/rounds/3/";
+      await page.route(billsPath, route => route.fulfill({json:{count:1,results:[active],next:null,previous:null}}));
+      await page.route(roundPath, route => {
+        assert.equal(route.request().method(),"PATCH");
+        last.status = route.request().postDataJSON().status;
+        return route.fulfill({json:active});
+      });
+      await btn("Billing").click();
+      await refresh();
+      await page.locator(".round:nth-child(9).submitted").waitFor();
+      await page.locator(".bill-lines").evaluate(el => el.scrollTop = el.scrollHeight);
+      const layout = () => page.evaluate(() => {
+        const rect = selector => {
+          const {x,y,width,height} = document.querySelector(selector).getBoundingClientRect();
+          return [x,y,width,height];
+        };
+        return [rect(".detail"),rect(".bill-lines"),rect(".round:last-child .line"),rect(".grand-total"),
+          rect(document.querySelector(".checkout") ? ".due strong" : ".order-picker")];
+      });
+      const initial = await layout();
+      const cancel = await btn("Cancel round").boundingBox();
+      const print = await btn("Print bill").boundingBox();
+      for (const [action,step] of [["Accept","accepted"],["Start preparing","preparing"],["Mark ready","ready"],["Mark served","served"]]) {
+        assert.equal(await page.locator(".detail").getByRole("button",{name:"Split bill"}).count(),0);
+        if (!mobile) assert(await btn("Split bill").isDisabled());
+        assert.deepEqual(await btn("Cancel round").boundingBox(),cancel,"Round controls moved");
+        await btn(action).click();
+        await page.locator(".round:last-child."+step).waitFor();
+        assert.equal(await page.locator(".desk > .message").count(),0);
+        assert.deepEqual(await layout(),initial,"Bill shifted after "+action);
+        assert.deepEqual(await btn("Print bill").boundingBox(),print,"Print moved after "+action);
+      }
+      if (mobile) assert.equal(await btn("Split bill").count(),0);
+      else assert(await btn("Split bill").isEnabled());
+      await page.unroute(roundPath);
+      await page.unroute(billsPath);
+      await refresh();
+      await btn("Accept").waitFor();
     }
     await page.keyboard.press("F2");
     await page.locator(".table-face").first().click();
@@ -227,7 +312,15 @@ try {
       });
       assert.deepEqual(problems, []);
     };
-    await btn("Split bill").click();
+    assert.equal(await page.locator(".detail").getByRole("button",{name:"Split bill"}).count(),0);
+    if (mobile) {
+      assert.equal(await btn("Split bill").count(),0);
+      await page.locator(".collect-now").click();
+    }
+    const split = page.locator(".checkout .due").getByRole("button",{name:"Split bill",exact:true});
+    await split.waitFor();
+    await paymentFits();
+    await split.click();
     await page.locator(".split-options select").selectOption("item");
     await btn("Pay for one more Coffee").click();
     assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
@@ -235,10 +328,12 @@ try {
     assert.equal(await page.locator(".methods").count(),0);
     await page.getByLabel("Use multiple payment methods").uncheck();
     await btn("Apply split").click();
-    await btn("Edit split").waitFor();
+    await page.locator(".checkout .due").getByRole("button",{name:"Edit split"}).waitFor();
+    assert.equal(await btn("Split bill").count(),0);
     await paymentFits();
     await btn("Edit split").click();
     await btn("Close split and reset to full bill").click();
+    await split.waitFor();
     await page.locator(".cash-pad").waitFor();
     await fit();
     const received = page.getByLabel("Cash received", {exact:true});

@@ -5,7 +5,7 @@ import { client } from "./register.js";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { minor, decimal, shareFor } from "./money.js";
 
-import { useBillMoney } from "./BillUI.jsx";
+import { AmountDue, useBillMoney } from "./BillUI.jsx";
 
 const methodsUI = { cash: [Banknote, "Cash"], upi: [Send, "UPI"], card: [CreditCard, "Card"] };
 
@@ -56,7 +56,8 @@ function CashInput({ value, set, amount, money }) {
   </div>;
 }
 
-export default function CollectionForm({ order, others, settings, busy, record, split, setSplit }) {
+export default function CollectionForm({ order, others, settings, busy, record, supportsSplit }) {
+  const [split, setSplit] = useState(null);
   const format = useBillMoney(settings.currency);
   const options = useRef(null);
   const editing = split === "edit";
@@ -134,11 +135,9 @@ export default function CollectionForm({ order, others, settings, busy, record, 
     <div className="checkout-body">
       {minor(order.collected) > 0 && <div className="pair paid-before">
         <span>Bill {format(order.total)}</span><span>Paid {format(order.collected)}</span></div>}
-      <div className="due">
-        <span>{split === "ready" ? (mixed && cashPart ? "Cash due" : "Collect now") : "Amount due"}</span>
-        <strong>{money(split === "ready" ? (mixed && cashPart ? cashDue : total) : due)}</strong>
-        {split === "ready" && <button type="button" disabled={busy} onClick={() => setSplit("edit")}>Edit split</button>}
-      </div>
+      <AmountDue amount={money(split === "ready" ? (mixed && cashPart ? cashDue : total) : due)}
+        label={split === "ready" ? (mixed && cashPart ? "Cash due" : "Collect now") : "Amount due"}
+        supportsSplit={supportsSplit} splitReady={split === "ready"} onSplit={busy ? null : () => setSplit("edit")}/>
     {editing ? <dialog ref={options} aria-label="Split bill" onCancel={e => { e.preventDefault(); resetSplit(); }}>
       <div className="split-options">
       <div className="pair"><h2>Split bill</h2>

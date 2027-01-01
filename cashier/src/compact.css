@@ -58,9 +58,11 @@
   .grand-total strong { font-size:1.4em; }
   .bill-actions { margin:4px 0 0; gap:12px; }
   .register .bill-actions button { min-height:clamp(44px,5.5dvh,57px); font-size:clamp(15px,4.2vw,20px); padding:6px 3px; gap:7px; border-radius:var(--corner); }
-  .detail .waiting { flex:none; text-align:center; padding:11px 0 1px; font-size:14px; }
-  .register .collect-now { margin-top:clamp(11px,1.9dvh,20px); border-radius:var(--corner);
-    min-height:clamp(50px,6.2dvh,70px); font-size:clamp(19px,5vw,25px); font-weight:630; flex:none; }
+  .detail .waiting,.register .collect-now {
+    margin-top:clamp(11px,1.9dvh,20px); min-height:clamp(50px,6.2dvh,70px); flex:none;
+  }
+  .detail .waiting { display:grid; place-items:center; text-align:center; font-size:14px; }
+  .register .collect-now { border-radius:var(--corner); font-size:clamp(19px,5vw,25px); font-weight:630; }
   .workspace-pos>.no-bill { flex:1; }
 
   .cashier dialog.order-sheet {
@@ -127,7 +129,7 @@
   .desk .pos-header { min-height:48px; }
   .register .order-picker { min-height:41px; }
   .detail .bill-title { min-height:43px; }
-  .detail .collect-now { min-height:44px; margin-top:9px; }
+  .detail .collect-now,.detail .waiting { min-height:44px; margin-top:9px; }
   .detail .order-card { padding:9px; }
   .line { min-height:58px; }
   .grand-total { min-height:37px; }

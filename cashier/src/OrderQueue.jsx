@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
-import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
+import { seatLabel, amountLabel, payable, submitted } from "./register.js";
 
 export function SearchField({ value, onChange, placeholder = "Search orders" }) {
   return <div className="pos-search"><Search size={19}/><input type="search" aria-label={placeholder} placeholder={placeholder}
@@ -56,7 +56,6 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
     </div>
     <div className="scroll-list">
       {results.map(o => <button key={o.id} className="ticket" aria-pressed={current?.id === o.id}
-        title={seatLabel(o) + " · Order #" + o.id + " · " + dateTime(o.opened_at, restaurant.time_zone)}
         onClick={() => choose(o.id)}>
         <span className="bill-id"><strong>{tableSeat(o)}</strong><small>#{o.id}</small></span>
         <strong className="ticket-total">{money(o.outstanding)}</strong>
