@@ -214,11 +214,29 @@ try {
     if (width === 1366 || width === 390) {
       await btn("History").click();
       await page.getByText("Closed bills",{exact:true}).waitFor();
+      const loaded = () => page.locator('.history-list[aria-busy=false]').waitFor();
+      const controls = () => page.locator(".history-tabs button,.history-tools input,.history-tools button")
+        .evaluateAll(elements => elements.map(el => {
+          const { x,y,width,height } = el.getBoundingClientRect();
+          return [x,y,width,height];
+        }));
+      await loaded();
+      const initialControls = await controls();
       await btn("Filters").click();
       const fields = page.locator("#history-filters");
       await fields.locator('[name=table]').fill("2");
       await fields.locator('[name=seat]').fill("1");
-      await fields.locator('[name=status]').selectOption("cancelled");
+      await btn("Status, Paid").click();
+      await page.getByRole("option",{name:"Cancelled"}).click();
+      await btn("Method, Any").click();
+      await page.getByRole("option",{name:"Card"}).click();
+      await btn("From, Any date").click();
+      await btn("Previous month").click();
+      await btn("Next month").click();
+      await btn("Today").click();
+      await btn("To, Any date").click();
+      await page.keyboard.press("Escape");
+      await fields.waitFor();
       await fit();
       const applied = page.waitForRequest(request => {
         const {pathname, searchParams} = new URL(request.url());
@@ -226,20 +244,28 @@ try {
       });
       await btn("Apply filters").click();
       const { searchParams } = new URL((await applied).url());
-      assert.deepEqual(Object.fromEntries(searchParams),{page:"1",status:"cancelled",table:"2",seat:"1"});
+      const start = new Date().toLocaleDateString("sv-SE",{timeZone:shop.time_zone});
+      assert.deepEqual(Object.fromEntries(searchParams),{page:"1",status:"cancelled",table:"2",seat:"1",method:"card",start});
       assert.equal(await fields.isVisible(),false);
+      await loaded();
+      assert.deepEqual(await controls(),initialControls);
       await btn("Clear search").click();
       await btn("Filters").click();
       assert.equal(await fields.locator('[name=table]').inputValue(),"");
-      assert.equal(await fields.locator('[name=status]').inputValue(),"paid");
+      await btn("Status, Paid").waitFor();
       await btn("Reset").click();
+      await loaded();
+      assert.deepEqual(await controls(),initialControls);
       await btn("Payment details").click();
       await page.getByText("Payment allocations",{exact:true}).waitFor();
+      assert.deepEqual(await controls(),initialControls);
       await btn("Filters").click();
-      assert.equal(await fields.locator('[name=status]').count(),0);
+      assert.equal(await fields.getByRole("button",{name:/^Status,/}).count(),0);
       await fit();
+      await btn("Close filters").click();
       await btn("Bills").click();
       await page.getByText("Closed bills",{exact:true}).waitFor();
+      assert.deepEqual(await controls(),initialControls);
 
       // Exercise the last round of a scrolled bill without touching a live register.
       const active = structuredClone(orders[2]);

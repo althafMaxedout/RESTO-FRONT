@@ -36,7 +36,7 @@ function Layer({ label, anchor = null, close, children }) {
   }, [anchor]);
 
   return <dialog ref={ref} aria-label={label} className={anchor ? "filter-layer anchored" : "filter-layer"}
-    onCancel={e => { e.preventDefault(); close(); }}
+    onCancel={e => { e.preventDefault(); e.stopPropagation(); close(); }}
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
     {children}
   </dialog>;
@@ -62,7 +62,7 @@ function Choice({ label, value, options, change }) {
         {options.map(([key,name,Icon],i) => <button type="button" key={key} role="option"
           aria-selected={key === value} tabIndex={key === value ? 0 : -1}
           onKeyDown={e => navigate(e,i)} onClick={() => { change(key); show(null); }}>
-          {Icon && <Icon/>}{name}{key === value && <Check/>}
+          {Icon && <Icon/>}{name}{key === value && <Check className="option-check"/>}
         </button>)}
       </div>
     </Layer>}
