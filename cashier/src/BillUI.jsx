@@ -15,3 +15,15 @@ export function TableIcon({ size = 24, strokeWidth = 1.65 }) {
     <path d="M4.5 12L3 20m16.5-8 1.5 8M4 15h16"/>
   </svg>;
 }
+
+export function tableSeat(order) {
+  return "Table " + String(order.table).padStart(2, "0") + " · Seat " + String(order.seat_number).padStart(2, "0");
+}
+
+export function CounterIcon({ size = 24, strokeWidth = 1.7 }) {
+  return <svg aria-hidden="true" viewBox="0 0 32 24" width={size} height={size} fill="none"
+    stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <path d="M1 20.5h30M3.5 20.5a12.5 12.5 0 0 1 25 0"/>
+    <circle cx="16" cy="6" r="1.8"/>
+  </svg>;
+}

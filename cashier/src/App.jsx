@@ -1,8 +1,8 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
 import { useEffect, useState } from "react";
 import { Bell, Check, ChevronDown, CircleAlert, CloudOff, Download, Fullscreen, Clock3,
-  CreditCard, LogOut, MonitorCog, PackagePlus, RefreshCw, Utensils, X, ConciergeBell } from "lucide-react";
-import { TableIcon } from "./BillUI.jsx";
+  LogOut, MonitorCog, PackagePlus, RefreshCw, X } from "lucide-react";
+import { CounterIcon, TableIcon } from "./BillUI.jsx";
 import { StaffGate, Modal } from "../../shared/StaffGate.jsx";
 import { CurrencyProvider } from "../../shared/Currency.jsx";
 import { client, useActions, useRegister, dateTime, seatLabel } from "./register.js";
@@ -16,15 +16,13 @@ import "@fontsource-variable/geist";
 
 const paths = { login: "auth/login/", profile: "me/", logout: "auth/logout/" };
 const links = [
+  { label: "Billing", text: "Billing", Icon: CounterIcon },
   { label: "Tables & seats", text: "Tables", Icon: TableIcon },
-  { label: "Live orders", text: "Orders", Icon: ConciergeBell },
-  { label: "Billing", text: "Billing", Icon: CreditCard },
   { label: "History", text: "History", Icon: Clock3 },
-  { label: "Add products", text: "Products", Icon: PackagePlus },
 ];
 
 function Register({ user, signOut }) {
-  const [requested, setPage] = useState("Live orders");
+  const [requested, setPage] = useState("Billing");
   const [queueKey, resetQueue] = useState(0);
   const [selected, select] = useState(null);
   const [account, showAccount] = useState(false);
@@ -40,18 +38,20 @@ function Register({ user, signOut }) {
   const name = [user.first_name,user.last_name].filter(Boolean).join(" ") || user.username;
   const tables = data?.permissions.view_tables;
   const products = data?.permissions.add_products;
-  const visible = links.filter(({label}) =>
-    (label !== "Tables & seats" || tables) && (label !== "Add products" || products));
-  const canVisit = target => target === "Device settings" || visible.some(({label}) => label === target);
-  const page = canVisit(requested) ? requested : "Live orders";
-  const onRegister = page === "Live orders" || page === "Billing";
+  const visible = links.filter(({label}) => label !== "Tables & seats" || tables);
+  const canVisit = target => target === "Device settings" || (target === "Add products" && products) ||
+    visible.some(({label}) => label === target);
+  const page = canVisit(requested) ? requested : "Billing";
+  const onRegister = page === "Billing";
   useEffect(() => {
     if (page !== requested) { setPage(page); select(null); }
   }, [requested,page]);
   function go(next, id = null) {
     if (!canVisit(next)) return;
-    if (next === "Live orders" && id != null) resetQueue(n => n+1);
-    setPage(next); select(id); showAccount(false); toggle(false);
+    if (next === "Billing" && id != null) resetQueue(n => n+1);
+    setPage(next);
+    if (next !== page || id != null) select(id);
+    showAccount(false); toggle(false);
     if (!actions.notice?.error) actions.announce(null);
   }
   const exit = () => {
@@ -65,7 +65,7 @@ function Register({ user, signOut }) {
   useEffect(() => {
     function keyboard(e) {
       if (document.querySelector("dialog[open]")) return;
-      const link = { F2: tables && "Tables & seats", F4: "Live orders", F8: "Billing" }[e.key];
+      const link = { F2: tables && "Tables & seats", F4: "Billing", F8: "Billing" }[e.key];
       if (link) { e.preventDefault(); go(link); }
     }
     window.addEventListener("keydown",keyboard);
@@ -74,28 +74,18 @@ function Register({ user, signOut }) {
   return <div className="register">
     <div className="desk">
       <header className="pos-header">
-        <div className="brand" title={shop.name}>
-          {shop.appearance?.logo ? <img src={"/api/images/" + shop.appearance.logo + "/"} alt=""/> :
-            <span><Utensils size={23}/></span>}
-          <strong>{shop.name}</strong>
-        </div>
+        <div className="brand" title={shop.name}><CounterIcon aria-hidden="true"/><strong>Counter</strong></div>
         <nav className="rail" aria-label="Cashier">
           {visible.map(({label,text,Icon}) => <button key={label} aria-label={label} title={label}
             aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
-            <Icon size={22} strokeWidth={1.65}/><span>{text}</span>
-            {label === "Live orders" && !!sync.notifications.length && <i>{sync.notifications.length}</i>}
+            <Icon size={22} strokeWidth={1.75}/><span>{text}</span>
           </button>)}
         </nav>
         <div className="tools">
-          <button className="refresh" aria-label="Refresh" onClick={sync.refresh} title={sync.error || "Refresh register"}>
-            {sync.error ? <CloudOff size={18}/> : <RefreshCw size={17}/>}
-            <span>{sync.error ? "Disconnected" : data ? "Online" : "Connecting"}</span>
-          </button>
-          <ThemeToggle/>
-          <button title="Notifications" aria-label="Notifications" onClick={() => toggle(true)}><Bell size={19}/>
-            {!!sync.notifications.length && <i>{sync.notifications.length}</i>}</button>
-          <button className="operator" title={name} aria-label="Cashier account" onClick={() => showAccount(true)}>
-            <b>{name.slice(0,1).toUpperCase()}</b><span>{name}</span><ChevronDown size={17}/>
+          {!!sync.notifications.length && <button title="Notifications" aria-label="Notifications" onClick={() => toggle(true)}>
+            <Bell size={18}/><i>{sync.notifications.length}</i></button>}
+          <button className="operator" title={name} aria-label="Cashier account" aria-haspopup="dialog" onClick={() => showAccount(true)}>
+            <span>{name}</span><ChevronDown size={18}/>
           </button>
         </div>
       </header>
@@ -112,7 +102,7 @@ function Register({ user, signOut }) {
       </div>)}
       <main className={onRegister ? "pos-content fixed" : "pos-content"} key={page}>
         {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
-          onRegister ? <LiveOrders billing={page === "Billing"} key={queueKey} data={data} selected={selected} select={select} actions={actions}/> :
+          onRegister ? <LiveOrders key={queueKey} data={data} selected={selected} select={select} actions={actions}/> :
           page === "Add products" ? <Products actions={actions} shop={shop}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
           page === "Device settings" ? <section className="box preferences">
@@ -122,7 +112,7 @@ function Register({ user, signOut }) {
             <label className="check"><input type="checkbox" checked={sound} onChange={e => {
               audio(e.target.checked); localStorage.setItem("pos:sound",e.target.checked ? "yes" : "no");
             }}/>Sound for new order notifications</label>
-            <p>{tables && "F2 · Tables & seats　"}F4 · Live orders　F8 · Billing</p>
+            <p>{tables && "F2 · Tables & seats　"}F4 / F8 · Billing and live orders</p>
             <h2>Cashier app</h2>
             {install.prompt ? <button onClick={install.open}><Download size={16}/> Install cashier app</button> :
               <p>{install.standalone ? "Running as an installed app." : "Open this site over HTTPS or localhost. Choose Install app in your browser when available."}</p>}
@@ -132,7 +122,12 @@ function Register({ user, signOut }) {
       </main>
     </div>
     {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>
-      <div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div>
+      <div className="pair"><div><strong>{name}</strong><small>{shop.name} · {dateTime(now, shop.time_zone)}</small></div><ThemeToggle/></div>
+      <button onClick={() => { sync.refresh(); showAccount(false); }} aria-label="Refresh">
+        <RefreshCw size={18}/>Refresh · {sync.error ? "Disconnected" : data ? "Online" : "Connecting"}
+      </button>
+      <button onClick={() => { showAccount(false); toggle(true); }}><Bell size={18}/>Notifications ({sync.notifications.length})</button>
+      {products && <button onClick={() => go("Add products")}><PackagePlus size={18}/>Add products</button>}
       <button onClick={() => go("Device settings")}><MonitorCog size={18}/>Device settings</button>
       {document.fullscreenEnabled && <button onClick={async () => {
         showAccount(false);
@@ -143,7 +138,7 @@ function Register({ user, signOut }) {
     </Modal>}
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
       {!sync.notifications.length ? <p>No new notifications since opening this register.</p> : <>
-        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Live orders",e.order_id)}>
+        {sync.notifications.map(e => <button key={e.id} onClick={() => go("Billing",e.order_id)}>
           {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
         <button onClick={sync.clear}>Mark all read</button></>}
     </Modal>}

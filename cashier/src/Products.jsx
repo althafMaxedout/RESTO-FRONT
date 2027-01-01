@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, PackagePlus, Pencil } from "lucide-react";
 import { useMoney } from "../../shared/Currency.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { client } from "./register.js";
-import { SearchField } from "./Workspace.jsx";
+import { SearchField } from "./OrderQueue.jsx";
 
 function ProductForm({ item, shop, onSave, close, actions }) {
   const [busy, wait] = useState(false);

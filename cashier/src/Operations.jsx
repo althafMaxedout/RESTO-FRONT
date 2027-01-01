@@ -3,7 +3,7 @@ import { LayoutGrid, List } from "lucide-react";
 import { useMoney } from "../../shared/Currency.jsx";
 import { amountLabel } from "./register.js";
 import { decimal, minor } from "./money.js";
-import { SearchField } from "./Workspace.jsx";
+import { SearchField } from "./OrderQueue.jsx";
 
 export function Tables({ data, now, go }) {
   const money = useMoney();
@@ -38,7 +38,7 @@ export function Tables({ data, now, go }) {
         </button>
         {selected === t.id && <div className="seat-summary">{t.seats.map(s => {
           const order = byId.get(s.open_order_id);
-          return order ? <button key={s.id} onClick={() => go("Live orders",order.id)}>
+          return order ? <button key={s.id} onClick={() => go("Billing",order.id)}>
             <b>Seat {s.number} · #{order.id}</b> {amountLabel(order)}
             <small>Paid {money(order.collected)} · Due {money(order.outstanding)}</small></button> :
             <span key={s.id}>Seat {s.number} · {s.open_order_id ? "Updating" : "No bill"}</span>;

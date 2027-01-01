@@ -1,0 +1,74 @@
+import { useEffect, useRef, useState } from "react";
+import { Search, X } from "lucide-react";
+import { tableSeat, useBillMoney } from "./BillUI.jsx";
+import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
+
+export function SearchField({ value, onChange, placeholder = "Search orders" }) {
+  return <div className="pos-search"><Search size={19}/><input type="search" aria-label={placeholder} placeholder={placeholder}
+    value={value} onChange={e => onChange(e.target.value)}/></div>;
+}
+
+const filters = {
+  All: () => true, New: submitted, "In service": o => !payable(o),
+  Payable: payable, Partial: o => o.payment_status === "partial",
+};
+
+function OrderSheet({ children, close }) {
+  const ref = useRef(null);
+  const start = useRef(null);
+  useEffect(() => {
+    const sheet = ref.current;
+    sheet.showModal();
+    sheet.querySelector(".close-sheet").focus({ preventScroll: true });
+    return () => sheet.close();
+  }, []);
+  return <dialog className="order-sheet" aria-labelledby="orders-title" ref={ref}
+    onCancel={e => { e.preventDefault(); close(); }}
+    onClick={e => { if (e.target === e.currentTarget && e.clientY < ref.current.getBoundingClientRect().top) close(); }}>
+    <div className="grab-area" aria-hidden="true"
+      onPointerDown={e => { start.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerUp={e => { if (start.current != null && e.clientY - start.current > 45) close(); start.current = null; }}/>
+    {children}
+  </dialog>;
+}
+
+export function OrderQueue({ orders, current, restaurant, choose, close = null }) {
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState("All");
+  const money = useBillMoney(restaurant.currency);
+  const query = search.trim().toLowerCase();
+  const results = orders.filter(o => filters[tab](o) &&
+    [o.id, "#" + o.id, seatLabel(o), tableSeat(o), o.waiter].join(" ").toLowerCase().includes(query));
+
+  const queue = <section className="box queue">
+    <div className="queue-top">
+      <div className="queue-label">
+        <h2 id="orders-title">Open orders</h2>
+        <label className={"filter-picker" + (tab === "All" ? "" : " active")} title="Filter orders">
+          {tab === "All" ? orders.length : tab}
+          <select value={tab} aria-label="Order filters" onChange={e => setTab(e.target.value)}>
+            {Object.keys(filters).map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </label>
+        {close && <button className="close-sheet" aria-label="Close orders" onClick={close}><X/></button>}
+      </div>
+      <SearchField value={search} onChange={setSearch}/>
+    </div>
+    <div className="scroll-list">
+      {results.map(o => <button key={o.id} className="ticket" aria-pressed={current?.id === o.id}
+        title={seatLabel(o) + " · Order #" + o.id + " · " + dateTime(o.opened_at, restaurant.time_zone)}
+        onClick={() => choose(o.id)}>
+        <span className="bill-id"><strong>{tableSeat(o)}</strong><small>#{o.id}</small></span>
+        <strong className="ticket-total">{money(o.outstanding)}</strong>
+        {(!payable(o) || o.payment_status === "partial") && <span className="ticket-state">
+          <span className="tag amber">{amountLabel(o)}</span>
+          {submitted(o) && <span className="ticket-items">{o.rounds.filter(r => r.status === "submitted")
+            .flatMap(r => r.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}
+        </span>}
+      </button>)}
+      {!results.length && <div className="empty-pos">{!orders.length ? "Waiting for new orders" :
+        <><strong>No matching orders</strong><button onClick={() => { setSearch(""); setTab("All"); }}>Clear filters</button></>}</div>}
+    </div>
+  </section>;
+  return close ? <OrderSheet close={close}>{queue}</OrderSheet> : queue;
+}

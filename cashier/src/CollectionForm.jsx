@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import "./collection.css";
-import { Banknote, Send, CreditCard, Layers, Delete, CircleCheck, X, Minus, Plus } from "lucide-react";
+import { Banknote, Send, CreditCard, Delete, ChevronDown, X, Minus, Plus } from "lucide-react";
 import { client } from "./register.js";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { minor, decimal, shareFor } from "./money.js";
 
 import { useBillMoney } from "./BillUI.jsx";
 
-const methodsUI = { cash: [Banknote, "Cash"], upi: [Send, "UPI"], card: [CreditCard, "Card"], mixed: [Layers, "Mixed"] };
+const methodsUI = { cash: [Banknote, "Cash"], upi: [Send, "UPI"], card: [CreditCard, "Card"] };
 
 function Upi({ order }) {
   const [qr, set] = useState(null);
@@ -26,30 +26,33 @@ function Upi({ order }) {
 function CashInput({ value, set, amount, money }) {
   // Keep the input numeric and stable across focus changes. Format only the readout.
   const display = value && !value.endsWith(".") ? money(minor(value)) : value;
+  const [quick, showQuick] = useState(false);
   const change = money(Math.max(0, minor(value) - amount));
   const put = next => { if (/^\d{0,12}(\.\d{0,2})?$/.test(next)) set(next); };
   return <div className="cash-pad">
-    <label className="cash-entry">Cash received
+    <div className="cash-entry">
+      <button type="button" className="quick-toggle" aria-label="Cash shortcuts" aria-expanded={quick}
+        onClick={() => showQuick(!quick)}>Cash received<ChevronDown size={15}/></button>
       <span className="received-field">
         <input inputMode="decimal" aria-label="Cash received" value={value}
           placeholder={money(0)} onChange={e => put(e.target.value)} required />
         {value && <span aria-hidden="true" className="received-value"
-          style={{fontSize: "min(2.44vw + 6px, " + 135 / Math.max(display.length, 4) + "cqw)"}}>{display}</span>}
+          style={{fontSize: "min(var(--cash-size), " + 140 / Math.max(display.length, 4) + "cqw)"}}>{display}</span>}
       </span>
-    </label>
+    </div>
     <div className="keypad">
       <div className="keys">
         {["1","2","3","4","5","6","7","8","9","⌫","0","."].map(k =>
           <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
             onClick={() => put(k === "⌫" ? value.slice(0,-1) : value + k)}>{k === "⌫" ? <Delete size={23} /> : k}</button>)}
       </div>
-      <div className="change" aria-live="polite"><span>Change</span><strong style={{fontSize:"clamp(13px, " + 155 / Math.max(change.length, 6) + "cqw, 72px)"}}>{change}</strong></div>
+      <div className="change" aria-live="polite"><span>Change</span><strong>{change}</strong></div>
     </div>
-    <div className="quick">
+    {quick && <div className="quick">
       <button type="button" onClick={() => set(decimal(amount))}>Exact</button>
       {[100, 200, 500].map(n => <button key={n} type="button" onClick={() => put(decimal((minor(value) || 0) + n * 100))}>+{n}</button>)}
       <button type="button" aria-label="Clear input" onClick={() => set("")}>Clear</button>
-    </div>
+    </div>}
   </div>;
 }
 
@@ -70,7 +73,8 @@ export default function CollectionForm({ order, others, settings, busy, record, 
   const [portion, setPortion] = useState("");
   const methods = settings.payment_methods;
   const [choice, setMethod] = useState(null);
-  const method = choice === "mixed" && settings.split_payments || methods.includes(choice) ? choice : methods[0];
+  const mixed = splitActive && settings.split_payments && methods.length > 1 && choice === "mixed";
+  const method = mixed ? "mixed" : methods.includes(choice) ? choice : methods[0];
   const [parts, setParts] = useState({});
   const [cash, setCash] = useState("");
   const [refs, setRefs] = useState({ type: "debit", terminal: "" });
@@ -103,21 +107,19 @@ export default function CollectionForm({ order, others, settings, busy, record, 
     return { ...p, reference: refs[p.method]?.trim(), ...card };
   }) };
   const signature = JSON.stringify(payload);
-  const [MethodIcon, methodName] = methodsUI[method];
   return <form className="collection" onSubmit={e => {
     e.preventDefault();
     if (!busy && canSubmit && !review) setReview(signature);
   }}>
     <div className="checkout-body">
-      <h2 className="payment-heading"><span className="symbol"><MethodIcon size={25}/></span>{methodName} payment</h2>
       {minor(order.collected) > 0 && <div className="pair paid-before">
         <span>Bill {format(order.total)}</span><span>Paid {format(order.collected)}</span></div>}
-      <div className="pair due"><span>Amount due</span><strong>{money(due)}</strong></div>
+      <div className="due"><span>Amount due</span><strong>{money(due)}</strong></div>
     <fieldset disabled={busy}>
       {splitActive && <div className="split-options" ref={options}>
       <div className="pair"><b>Split bill</b>
         <button type="button" aria-label="Close split and reset to full bill" onClick={() => {
-          setMode("full"); setSelected([]); setItems({}); setCash(""); setParts({}); closeSplit();
+          setMode("full"); setSelected([]); setItems({}); setCash(""); setParts({}); setMethod(null); closeSplit();
         }}><X size={16}/></button>
       </div>
       {enabled("partial_payments") &&
@@ -156,12 +158,16 @@ export default function CollectionForm({ order, others, settings, busy, record, 
             onChange={e => setSelected(e.target.checked ? [...selected, o.id] : selected.filter(id => id !== o.id))} />
           #{o.id} · Table {o.table} · Seat {o.seat_number} · {format(o.outstanding)}</label>)}
       </details>}
+      {enabled("split_payments") && methods.length > 1 && <label className="check">
+        <input type="checkbox" checked={mixed} onChange={e => setMethod(e.target.checked ? "mixed" : null)}/>
+        Use multiple payment methods
+      </label>}
       <div className="pair"><span>Collect now</span><b>{money(total)}</b></div>
       </div>}
-      <div className="methods">{[...methods, ...(enabled("split_payments") && methods.length > 1 ? ["mixed"] : [])].map(k => {
+      {!mixed && <div className="methods">{methods.map(k => {
         const [Icon, name] = methodsUI[k];
-        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={20}/>{name}{k === method && <CircleCheck size={19} className="checked"/>}</button>;
-      })}</div>
+        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={20}/>{name}</button>;
+      })}</div>}
       {method === "mixed" && <>{methods.map(k => <label key={k}>{k.toUpperCase()}
         <input type="number" min="0" step=".01" value={parts[k] ?? ""} onChange={e => setParts({ ...parts, [k]: e.target.value })} />
       </label>)}<p>Unallocated · {money(total - allocated)}</p></>}
@@ -182,7 +188,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
     </fieldset></div>
     <div className="collect-footer">
       <button className="primary" disabled={busy || !canSubmit}>
-        <CircleCheck size={22}/>{splitActive ? "Confirm " + money(total) : "Confirm payment"}
+        {splitActive ? "Confirm " + money(total) : "Confirm payment"}
       </button>
     </div>
     {review && <Modal title="Confirm payment" close={() => setReview(null)} busy={false}>

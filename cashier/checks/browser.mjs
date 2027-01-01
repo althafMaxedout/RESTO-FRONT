@@ -74,22 +74,54 @@ try {
     await page.setViewportSize({width,height});
     await page.addInitScript(()=>sessionStorage.setItem("restaurant-cashier-token","offline-fixture"));
     await page.goto("http://localhost:5175/");
-    await page.locator(".workspace-pos .ticket").first().waitFor();
+    const mobile = width < 950;
+    const btn = name => page.getByRole("button",{name,exact:true});
+    const openAccount = () => btn("Cashier account").click();
+    const refresh = async () => {
+      await openAccount();
+      await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/register/")), btn("Refresh").click()]);
+    };
+    await page.locator(".detail .bill-lines").waitFor();
+    assert.equal(await page.locator(".operator img,.operator b").count(),0);
+    assert.equal(await page.locator(".rail button[aria-current=page]").innerText(),"Billing");
     if (width === 390) {
-      await page.getByRole("button", {name: "Use dark theme"}).click();
+      await openAccount();
+      await btn("Use dark theme").click();
       await page.reload();
-      await page.locator(".workspace-pos .ticket").first().waitFor();
+      await page.locator(".detail .bill-lines").waitFor();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-      await page.getByRole("button", {name: "Use light theme"}).click();
+      await openAccount();
+      await btn("Use light theme").click();
+      await btn("Close").click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
     }
+    if (mobile) {
+      assert.equal(await page.locator(".ticket").count(),0);
+      await page.locator(".order-picker").click();
+    }
+    await page.locator(".ticket").first().waitFor();
     assert.match(await page.locator(".ticket").first().innerText(),/Table 03/);
     assert.equal(await page.locator(".rail button[aria-label=Payments]").count(),0);
-    await page.getByRole("button", { name: "Billing", exact: true }).click();
-    await page.locator(".ticket").first().waitFor();
+    const filters = page.getByLabel("Order filters");
+    await filters.selectOption("Payable");
     assert.equal(await page.locator(".ticket").count(), 2);
-    await page.getByRole("button", { name: "Live orders", exact: true }).click();
-    await page.locator(".ticket").first().waitFor();
+    await filters.selectOption("All");
+    const search = page.getByRole("searchbox",{name:"Search orders"});
+    await search.fill("Table 02");
+    assert.equal(await page.locator(".ticket").count(),1);
+    assert.match(await page.locator(".location small").innerText(),/#3/);
+    await search.fill("");
+    if (mobile) {
+      await page.keyboard.press("Escape");
+      await page.locator(".order-sheet").waitFor({state:"detached"});
+      await page.locator(".order-count").click();
+      await page.locator(".ticket").last().click();
+      await page.locator(".collect-now").click();
+      await page.locator(".payment-view").waitFor();
+      assert.equal(await page.locator(".rail").isVisible(),false);
+      await btn("Back to order").click();
+      await page.locator(".detail").waitFor();
+    }
     if (process.env.POS_CAPTURE && width === 1366) await page.screenshot({path:join(process.env.POS_CAPTURE,"dashboard.png")});
     if (width === 1366) {
       const registered = await page.evaluate(async () => {
@@ -112,10 +144,12 @@ try {
     await fit();
     if (width===1366) {
       const click = name => page.getByRole("button",{name,exact:true}).first().click();
-      assert.equal(await page.locator(".rail button[aria-label='Add products']").count(),0);
+      await openAccount();
+      assert.equal(await btn("Add products").count(),0);
+      await btn("Close").click();
       const reads = tableReads;
       tablesEnabled=false; itemsEnabled=true;
-      await click("Refresh");
+      await refresh();
       await page.locator("button[aria-label='Tables & seats']").waitFor({state:"detached"});
       await page.keyboard.press("F2");
       await click("Add items");
@@ -127,7 +161,8 @@ try {
       assert.equal(added,1);
       assert.equal(tableReads,reads);
       menuEnabled=true; itemsEnabled=false;
-      await click("Refresh");
+      await refresh();
+      await openAccount();
       await click("Add products");
       await click("Add product");
       await page.getByLabel("Product name").waitFor();
@@ -138,15 +173,14 @@ try {
       await click("Bills");
       await page.getByText("Closed bills",{exact:true}).waitFor();
       tablesEnabled=true; menuEnabled=false;
-      await click("Refresh");
+      await refresh();
       await page.locator("button[aria-label='Tables & seats']").waitFor();
     }
     await page.keyboard.press("F2");
     await page.locator(".table-face").first().click();
     await page.locator(".seat-summary button").first().click();
-    await page.locator(".cash-pad").waitFor();
+    await page.locator(".detail").waitFor();
     await fit();
-    const btn = name => page.getByRole("button",{name,exact:true});
     if (width >= 1024) {
       const rect=await page.locator(".collect-footer button").boundingBox();
       assert(rect.y+rect.height<=height);
@@ -155,16 +189,22 @@ try {
     await page.locator(".split-options select").selectOption("item");
     await btn("Pay for one more Coffee").click();
     assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
+    await page.getByLabel("Use multiple payment methods").check();
+    assert.equal(await page.locator(".methods").count(),0);
     await btn("Close split and reset to full bill").click();
+    await page.locator(".cash-pad").waitFor();
+    await fit();
     const received = page.getByLabel("Cash received", {exact:true});
     for (const amount of ["1500", "205.50", "150"]) {
       await received.fill(amount);
       await received.blur();
       assert.equal(await received.inputValue(), amount);
     }
+    await btn("Cash shortcuts").click();
     await btn("Exact").click();
     await btn("Clear input").click();
     await btn("+200").click();
+    await btn("Cash shortcuts").click();
     assert.equal(await page.locator(".change strong").innerText(),new Intl.NumberFormat(undefined, {style:"currency",currency:shop.currency,minimumFractionDigits:0}).format(75));
     const pay = page.locator(".collect-footer button");
     await pay.scrollIntoViewIfNeeded();
@@ -172,10 +212,12 @@ try {
     assert(bounds.y + bounds.height <= height + 1, "Collect button outside viewport");
     if (process.env.POS_CAPTURE && (width === 1366 || width===390)) await page.screenshot({path:join(process.env.POS_CAPTURE,"pos-"+width+".png")});
     if (width >= 1024) assert.equal(await page.locator(".checkout-body").evaluate(el=>el.scrollTop),0);
+    if(mobile) await btn("Back to order").click();
     await btn("Print bill").click();
     await page.locator(".paper").waitFor();
     assert((await page.pdf({width:"80mm",height:"220mm"})).length>5000);
     await btn("Close").click();
+    if(mobile) await page.locator(".collect-now").click();
     await btn("UPI").click();
     await page.getByLabel("UPI transaction reference").waitFor();
     await btn("Card").click();
@@ -197,7 +239,7 @@ try {
       await page.getByText(/Data may be stale/).waitFor({timeout: 11000});
       offline = false;
       await context.setOffline(false);
-      await page.getByText("Online", { exact:true }).waitFor();
+      await page.getByText(/Data may be stale/).waitFor({state:"detached"});
       assert.equal(sends,1);
     }
     console.log("PASS",width,height);
