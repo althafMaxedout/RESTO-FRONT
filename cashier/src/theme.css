@@ -140,3 +140,54 @@
     display:grid; place-items:center; background:var(--preset-action); color:var(--preset-label);
   }
 }
+
+@media screen {
+  .register { --register-background-ink:#101011; }
+  :root[data-theme=dark] .register { --register-background-ink:#f5f5f6; }
+  .register[data-custom-background] { background:var(--custom-background); }
+  :root[data-theme] .cashier .register[data-custom-panel] {
+    --panel:var(--custom-panel);
+    --surface:var(--panel);
+    --ink:var(--custom-panel-ink);
+    --muted:var(--ink);
+    --tile:color-mix(in srgb,var(--panel) 85%,var(--custom-panel-surface));
+    --subtle:color-mix(in srgb,var(--panel) 92%,var(--custom-panel-surface));
+    --border:color-mix(in srgb,var(--panel) 78%,var(--ink));
+    --outline:var(--border);
+    --hover:var(--subtle);
+  }
+  .cashier .register[data-custom-panel] dialog { background:var(--panel); }
+
+  .register[data-custom-field] :is(input:not([type=color],[type=checkbox],[type=radio]),textarea,select,.filter-field .filter-value) {
+    background:var(--custom-field);
+    color:var(--custom-field-ink);
+    color-scheme:var(--custom-field-scheme);
+  }
+  .register[data-custom-field] :is(input,textarea)::placeholder {
+    color:var(--custom-field-ink);
+    opacity:1;
+  }
+  .register[data-custom-field] .received-field input:not(:focus):not(:placeholder-shown) { color:transparent; }
+  .register[data-custom-field] :is(.received-value,.pos-search svg,.bill-search svg) { color:var(--custom-field-ink); }
+  @media (max-width:949px) {
+    .register[data-custom-background] :is(.brand,.tools button,.detail .location,.detail .location small) {
+      color:var(--custom-background-ink);
+    }
+    .register[data-custom-panel]:not([data-custom-background]) :is(.brand,.tools button,.detail .location,.detail .location small) {
+      color:var(--register-background-ink);
+    }
+  }
+
+  .palette-choice[aria-pressed=true] .theme-preview { background:var(--custom-background,var(--preset-base)); }
+  .palette-choice[aria-pressed=true] :is(.preview-bar,.preview-panel) { background:var(--custom-panel,var(--preset-panel)); }
+
+  .custom-colors { margin-top:10px; }
+  .custom-colors summary { cursor:pointer; font-weight:600; padding:8px 0; }
+  .custom-color-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .custom-color-grid label { display:flex; flex-direction:column; gap:5px; font-size:12px; }
+  .custom-color-grid input[type=color] {
+    height:44px; min-width:0; padding:4px; border:1px solid var(--border);
+    border-radius:8px; background:var(--tile); cursor:pointer;
+  }
+  .register .reset-colors { margin-top:8px; }
+}

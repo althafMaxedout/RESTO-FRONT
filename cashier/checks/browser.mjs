@@ -244,6 +244,41 @@ try {
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
       assert.deepEqual(await paletteColors(),classicColors);
     }
+    if (width === 1366 || width === 390) {
+      await openAccount();
+      await btn("Coastal").click();
+      const preset = await paletteColors();
+      await account.getByText("Customize colors",{exact:true}).click();
+      await account.getByLabel("Page background",{exact:true}).fill("#103040");
+      await account.getByLabel("Panels",{exact:true}).fill("#d8f0e8");
+      await account.getByLabel("Input fields",{exact:true}).fill("#25213a");
+      assert.deepEqual(await paletteColors(),["rgb(16, 48, 64)","rgb(216, 240, 232)",preset[2]]);
+      assert.deepEqual(await previewColors("Coastal"),await paletteColors());
+      await btn("Close").click();
+
+      await btn("History").click();
+      const fieldColors = await page.getByRole("searchbox",{name:"Bill number"}).evaluate(el => {
+        const { backgroundColor, color } = getComputedStyle(el);
+        return [backgroundColor,color];
+      });
+      assert.deepEqual(fieldColors,["rgb(37, 33, 58)","rgb(255, 255, 255)"]);
+
+      await page.reload();
+      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
+      assert.deepEqual(await paletteColors(),["rgb(16, 48, 64)","rgb(216, 240, 232)",preset[2]]);
+      await openAccount();
+      await account.getByText("Customize colors",{exact:true}).click();
+      assert.equal(await account.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
+      await btn("Classic").click();
+      assert.notEqual((await paletteColors())[0],"rgb(16, 48, 64)");
+      await btn("Coastal").click();
+      assert.equal(await account.getByLabel("Input fields",{exact:true}).inputValue(),"#25213a");
+      await btn("Reset colors").click();
+      assert.deepEqual(await paletteColors(),preset);
+      assert.equal(await btn("Reset colors").isDisabled(),true);
+      await btn("Classic").click();
+      await btn("Close").click();
+    }
     if (mobile) {
       assert.equal(await page.locator(".ticket").count(),0);
       await page.locator(".order-picker").click();
