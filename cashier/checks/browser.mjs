@@ -185,12 +185,34 @@ try {
       const rect=await page.locator(".collect-footer button").boundingBox();
       assert(rect.y+rect.height<=height);
     }
+    // The full cash panel must fit before any Playwright action can auto-scroll it.
+    const paymentFits = async () => {
+      const problems = await page.evaluate(() => {
+        const panel = document.querySelector(".checkout").getBoundingClientRect();
+        const issues = [];
+        for (const el of document.querySelectorAll(".pos-content.fixed,.checkout,.collection,.checkout-body")) {
+          if (el.scrollTop || el.scrollHeight > el.clientHeight + 1) issues.push(el.className);
+        }
+        for (const el of document.querySelectorAll(".checkout button,.due,.change,.checkout input")) {
+          const r = el.getBoundingClientRect();
+          if (r.height && (r.top < panel.top - 1 || r.bottom > Math.min(panel.bottom,innerHeight) + 1))
+            issues.push(el.textContent || el.className);
+        }
+        return issues;
+      });
+      assert.deepEqual(problems, []);
+    };
     await btn("Split bill").click();
     await page.locator(".split-options select").selectOption("item");
     await btn("Pay for one more Coffee").click();
     assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
     await page.getByLabel("Use multiple payment methods").check();
     assert.equal(await page.locator(".methods").count(),0);
+    await page.getByLabel("Use multiple payment methods").uncheck();
+    await btn("Apply split").click();
+    await btn("Edit split").waitFor();
+    await paymentFits();
+    await btn("Edit split").click();
     await btn("Close split and reset to full bill").click();
     await page.locator(".cash-pad").waitFor();
     await fit();
@@ -200,14 +222,32 @@ try {
       await received.blur();
       assert.equal(await received.inputValue(), amount);
     }
-    await btn("Cash shortcuts").click();
+    const shortcuts = btn("Cash shortcuts");
+    const initialY = (await shortcuts.boundingBox()).y;
+    await shortcuts.click();
+    assert.equal((await shortcuts.boundingBox()).y, initialY);
+    const key = btn("1");
+    const boundsBefore = await key.boundingBox();
+    await key.hover();
+    await page.mouse.down();
+    assert.deepEqual(await key.boundingBox(), boundsBefore, "Pressing a key moved it");
+    await page.mouse.up();
+    assert.deepEqual(await key.boundingBox(), boundsBefore, "Releasing a key moved it");
+    await paymentFits();
+    if (width === 1366 || width === 390) {
+      for (const [w,h] of mobile ? [[320,568],[568,320]] : [[1366,640],[1024,600]]) {
+        await page.setViewportSize({width:w,height:h});
+        await paymentFits();
+      }
+      await page.setViewportSize({width,height});
+    }
     await btn("Exact").click();
     await btn("Clear input").click();
     await btn("+200").click();
     await btn("Cash shortcuts").click();
     assert.equal(await page.locator(".change strong").innerText(),new Intl.NumberFormat(undefined, {style:"currency",currency:shop.currency,minimumFractionDigits:0}).format(75));
     const pay = page.locator(".collect-footer button");
-    await pay.scrollIntoViewIfNeeded();
+    await paymentFits();
     const bounds = await pay.boundingBox();
     assert(bounds.y + bounds.height <= height + 1, "Collect button outside viewport");
     if (process.env.POS_CAPTURE && (width === 1366 || width===390)) await page.screenshot({path:join(process.env.POS_CAPTURE,"pos-"+width+".png")});

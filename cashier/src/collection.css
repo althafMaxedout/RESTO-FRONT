@@ -18,7 +18,7 @@
 .due { font-size:var(--copy); line-height:1.12; letter-spacing:-.018em; font-weight:530; margin-bottom:var(--pay-gap); }
 .due strong {
   display:block; font-weight:735; font-size:clamp(32px,min(8.4cqh,12cqw),78px);
-  letter-spacing:-.048em; margin-top:4px;
+  letter-spacing:-.048em; margin-top:1px; line-height:1.27;
 }
 .collection .due { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
 .due strong { grid-column:1; }
@@ -68,7 +68,7 @@
 .register .keys button { min-height:0; padding:0; font-size:clamp(18px,min(4.5cqh,6cqw),38px); font-weight:615; }
 .keys svg { width:1.13em; height:1.13em; }
 .change { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:var(--control);
-  padding:2px 4%; margin:0 -3px; border-radius:var(--corner); background:var(--subtle);
+  padding:2px 4%; border-radius:var(--corner); background:var(--subtle);
   font-size:var(--copy); font-weight:600; }
 .change strong { font-weight:660; text-align:right; font-size:1.3em; letter-spacing:-.035em; }
 .collect-footer { padding:clamp(9px,3.4cqh,36px) var(--pay-pad) clamp(9px,4cqh,41px); }
@@ -93,7 +93,7 @@
   .collect-footer { padding-block:2cqh; }
   .collection .external { gap:6px; }
   .external :is(input:not([type=checkbox]),select) { padding:6px 8px; }
-  .collection .paid-before { font-size:13px; margin:0; }
+  .collection .paid-before { font-size:12px; margin:0; line-height:1.2; }
 }
 @container payment (height < 495px) {
   .collection .due { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; }
@@ -117,7 +117,12 @@
   .register .collection .quick-toggle { font-size:14px; }
   .register .methods button { gap:4px; font-size:14px; }
   .collection .keypad { justify-content:end; }
-  .collection .external { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; }
+  .collection .due strong { line-height:1.13; }
+  .collection:has(.paid-before) .keypad { gap:2px; }
+  .collection .external { grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); align-items:end; }
+  .collection .external label:only-of-type { grid-column:1/-1; }
+  .collection .external label { min-width:0; }
+  .collection .external input:not([type=checkbox]) { min-width:0; }
   .collection .external small { grid-column:1/-1; }
   .collection fieldset:has(.upi-code) { position:relative; padding-right:36%; }
   .collection .upi-code { position:absolute; right:0; top:0; width:min(33%,44cqh); }
