@@ -393,6 +393,31 @@ try {
       await billRows.getByText("Bill #101",{exact:true}).waitFor();
       assert.deepEqual(await controls(),initialControls);
 
+      // Keep the History toolbar and totals fixed while a longer bill list scrolls.
+      const scrollBills = Array.from({length:12}, (_,index) => ({...paidBill,id:200-index}));
+      await page.route(closedBillsPath, route =>
+        route.fulfill({json:{count:scrollBills.length,results:scrollBills,previous:null,next:null}}));
+      await btn("Search").click();
+      await billRows.last().getByText("Bill #189",{exact:true}).waitFor({state:"attached"});
+      const headerPositions = () => page.locator(".collections,.history-title,.history-tools")
+        .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
+      const positions = await headerPositions();
+      const results = page.getByRole("region",{name:"Bill results"});
+      await results.hover();
+      await page.mouse.wheel(0,600);
+      await page.waitForFunction(() => document.querySelector(".history-list").scrollTop > 0);
+      assert.equal(await page.locator(".pos-content").evaluate(el => el.scrollTop),0);
+      assert.deepEqual(await headerPositions(),positions);
+      await btn("Search").click();
+      await loaded();
+      assert.equal(await results.evaluate(el => el.scrollTop),0);
+      if (mobile) {
+        await page.setViewportSize({width:568,height:320});
+        assert(await results.evaluate(el => el.clientHeight > 48 && el.scrollHeight > el.clientHeight));
+        await page.setViewportSize({width,height});
+      }
+      await page.unroute(closedBillsPath);
+
       // Exercise the last round of a scrolled bill without touching a live register.
       const active = structuredClone(orders[2]);
       const last = active.rounds[0];

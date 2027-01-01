@@ -1,7 +1,7 @@
 .history {
   --control: clamp(44px, 3.45vw, 66px);
   --gap: clamp(10px, 1vw, 20px);
-  display:flex; flex-direction:column; min-height:100%;
+  display:flex; flex-direction:column; height:100%; min-height:0;
   gap:var(--gap);
   font-size:var(--small);
 }
@@ -9,13 +9,14 @@
 .history .collections {
   display:grid;
   grid-template-columns:1.3fr repeat(3,1fr);
-  padding:var(--pad);
+  flex:none; padding:var(--pad);
   gap:var(--pad);
 }
 .collections div+div { border-left:1px solid var(--border); padding-left:var(--pad); }
 .collections small { display:flex; align-items:center; gap:7px; font-size:.92em; font-weight:500; }
 .collections strong { display:block; font-size:var(--title); margin-top:3px; letter-spacing:-.035em; }
-.history-panel { display:grid; flex:1; align-content:start; grid-template-columns:minmax(0,1fr); gap:var(--pad); padding:var(--pad); }
+.history-panel { display:flex; flex:1; flex-direction:column; min-height:0; gap:var(--pad); padding:var(--pad); }
+.history-panel > :not(.history-list) { flex:none; }
 .history-title,.history-pages {
   display:flex; align-items:center; justify-content:space-between; gap:var(--gap);
 }
@@ -28,7 +29,7 @@
   display:grid; place-items:center; min-width:2em; min-height:2em; padding:0 .5em;
   border-radius:100px; background:var(--subtle); font-weight:650;
 }
-.register .pos-content:has(.history) { scrollbar-gutter:stable; overflow-anchor:none; }
+.register .pos-content:has(.history) { overflow:hidden; }
 .history-tools {
   display:grid; grid-template-columns:minmax(0,1fr) 7.3em 6.3em; gap:var(--gap);
 }
@@ -130,7 +131,12 @@
   .calendar-heading { grid-template-columns:32px 32px 1fr 32px 32px; }
   .calendar-heading strong { font-size:14px; }
 }
-.history-list { display:grid; gap:var(--gap); }
+.history-list {
+  flex:1; min-height:0; display:grid; align-content:start; gap:var(--gap);
+  margin-inline:-4px; padding:4px 4px 8px;
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable;
+}
+.history-list:focus-visible { outline-offset:-2px; }
 .register button.history-row {
   display:grid;
   grid-template-columns:auto minmax(0,1.2fr) minmax(0,1fr) auto minmax(5em,.6fr) auto;
@@ -186,8 +192,19 @@
   .history-pages { gap:4px; }
   .history-pages button { gap:3px; }
 }
-@media(max-height:480px) and (min-width:500px) and (max-width:760px) {
-  .history { --pad:12px; }
+@media(max-height:480px) and (min-width:500px) {
+  .history { --pad:9px; --gap:7px; --control:36px; }
+  .history .collections { grid-template-columns:1.6fr repeat(3,1fr); }
+  .history .collections div + div { border-left:1px solid var(--border); padding-left:var(--pad); }
+  .collections small { font-size:12px; }
+  .collections strong { font-size:16px; }
+  .history-panel {
+    display:grid; grid-template-columns:max-content minmax(0,1fr);
+    grid-template-rows:auto auto minmax(0,1fr); gap:var(--gap);
+  }
+  .history-panel:has(> .alert) { grid-template-rows:auto auto auto minmax(0,1fr); }
+  .history-panel > :is(.history-summary,.alert,.history-list) { grid-column:1 / -1; }
   .history-title { gap:5px; }
   .history-title h2 { font-size:18px; }
+  .history-summary,.register .history-summary button { height:27px; min-height:27px; }
 }

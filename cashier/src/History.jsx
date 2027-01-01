@@ -127,6 +127,7 @@ function Ledger({ data, actions, recentHistory }) {
   });
   const [number, setNumber] = useState("");
   const [bill, view] = useState(null);
+  const listRef = useRef(null);
   const [error, fail] = useState("");
   const [loading, wait] = useState(true);
   const { page } = request;
@@ -153,6 +154,7 @@ function Ledger({ data, actions, recentHistory }) {
     catch (e) { fail(e.message); }
   }
   function change(next) {
+    if (listRef.current) listRef.current.scrollTop = 0;
     fail("");
     wait(true);
     const rows = recentHistory.get(historyPath(next));
@@ -171,7 +173,8 @@ function Ledger({ data, actions, recentHistory }) {
       <HistorySearch request={request} zone={data.restaurant.time_zone} load={change}
         number={number} setNumber={setNumber}/>
       {error && <p className="alert" role="alert">{error}</p>}
-      <div className="history-list" aria-busy={loading} inert={pending && !!rows}>
+      <div ref={listRef} className="history-list" role="region" aria-label="Bill results" tabIndex={0}
+        aria-busy={loading} inert={pending && !!rows}>
         {!error && rows?.results.map(row => <button key={row.id} className="history-row"
           aria-haspopup="dialog" onClick={() => open(row.id)}>
           <span className="history-icon"><ReceiptText/></span>
@@ -180,12 +183,12 @@ function Ledger({ data, actions, recentHistory }) {
         </button>)}
         {!error && !rows && loading && <p role="status" className="empty-pos">Loading history…</p>}
         {!error && rows?.results.length === 0 && <p className="empty-pos">No matching records.</p>}
+        {!error && (rows?.previous || rows?.next) && <footer className="history-pages">
+          <button disabled={loading || !rows.previous} onClick={() => change({ ...request, page:page-1 })}><ChevronLeft/>Previous</button>
+          Page {current.request.page}
+          <button disabled={loading || !rows.next} onClick={() => change({ ...request, page:page+1 })}>Next<ChevronRight/></button>
+        </footer>}
       </div>
-      {!error && (rows?.previous || rows?.next) && <footer className="history-pages">
-        <button disabled={loading || !rows.previous} onClick={() => change({ ...request, page:page-1 })}><ChevronLeft/>Previous</button>
-        Page {current.request.page}
-        <button disabled={loading || !rows.next} onClick={() => change({ ...request, page:page+1 })}>Next<ChevronRight/></button>
-      </footer>}
     </section>
     {bill && <Modal title="Bill details" close={() => view(null)} busy={actions.busy}>
       <Details order={bill} data={data} actions={{ ...actions, print: id => { view(null); actions.print(id); } }}/>
