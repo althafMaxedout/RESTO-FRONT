@@ -2,11 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import HistoryFilters from "./HistoryFilters.jsx";
 import {
   Banknote, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock3, CreditCard,
-  QrCode, ReceiptText, Search, SlidersHorizontal, Wallet,
+  Printer, QrCode, ReceiptText, Search, SlidersHorizontal, Wallet, X,
 } from "lucide-react";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { client, amountLabel, dateTime } from "./register.js";
-import { Details } from "./Workspace.jsx";
+import { PaymentTrail } from "./Workspace.jsx";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
 import { minor } from "./money.js";
 import { firstHistoryPage, historyPath } from "./history-cache.js";
@@ -14,7 +14,7 @@ import { firstHistoryPage, historyPath } from "./history-cache.js";
 /** @type {Array<[import("lucide-react").LucideIcon, string, string]>} */
 const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card","Card"]];
 
-export function History({ data, actions, recentHistory }) {
+export function History({ data, actions, recentHistory, compact }) {
   const money = useBillMoney(data.restaurant.currency);
   const { totals } = data;
   return <div className="history">
@@ -27,7 +27,7 @@ export function History({ data, actions, recentHistory }) {
         <small><Icon/> {label}</small><strong>{money(totals[key])}</strong>
       </div>)}
     </section>}
-    <Ledger data={data} actions={actions} recentHistory={recentHistory}/>
+    <Ledger data={data} actions={actions} recentHistory={recentHistory} compact={compact}/>
   </div>;
 }
 
@@ -98,35 +98,75 @@ function BillRow({ order, zone, money }) {
   const lastPayment = payments.reduce((latest, payment) => payment.at > latest ? payment.at : latest, "");
   const date = order.closed_at || lastPayment || order.opened_at;
   return <>
-    <span className="history-location">{tableSeat(order)}<small>Bill #{order.id}</small></span>
-    <span className="history-when">
-      <time dateTime={date}><Clock3/>{dateTime(date,zone)}</time>
-      {paymentMethods.length > 0 && <small>{paymentMethods.join(" + ")}</small>}
+    <span className="history-bill-id">Bill #{order.id}</span>
+    <span className="history-location">{tableSeat(order)}</span>
+    <time className="history-when" dateTime={date}>{dateTime(date,zone)}</time>
+    <span className="history-method">{paymentMethods.join(" + ") || "—"}</span>
+    <span className={"history-status " + (partial ? "amber" : order.status === "paid" ? "green" : "history-cancelled")}>
+      <Mark/>{partial ? "Part paid" : amountLabel(order)}
     </span>
-    <span className="history-status"><Mark/>{partial ? "Part paid" : amountLabel(order)}</span>
-    <strong>{money(partial ? order.collected : order.paid_amount ?? order.total)}</strong>
+    <strong>{money(partial ? order.collected : order.status === "cancelled" ? 0 : order.paid_amount ?? order.total)}</strong>
   </>;
 }
 
 function EmptyBillRows() {
   return [0, 1].map(index => <div key={index} className="history-row history-placeholder" aria-hidden="true">
-    <span className="history-icon"/>
-    <span className="history-location"><span className="loading-line"/><small className="loading-line short"/></span>
-    <span className="history-when"><span className="loading-line"/><small className="loading-line short"/></span>
+    <span className="history-bill-id loading-line"/>
+    <span className="history-location loading-line"/>
+    <span className="history-when loading-line"/>
+    <span className="history-method loading-line"/>
     <span className="history-status"/>
     <strong><span className="loading-line amount"/></strong>
-    <span className="history-chevron"/>
   </div>);
 }
 
-function Ledger({ data, actions, recentHistory }) {
+function ReceiptDetails({ bill, data, actions, money, beforePrint }) {
+  const canPrint = bill.status !== "cancelled" &&
+    (data.permissions.reprint || !bill.events.some(event => event.action === "receipt"));
+  const paid = bill.status === "paid";
+  const partial = bill.status === "open" && bill.payment_status === "partial";
+  return <>
+    <div className="history-receipt-heading">
+      <div className="pair">
+        <h3>Bill #{bill.id}</h3>
+        <span className={"tag " + (paid ? "green" : partial ? "amber" : "history-cancelled")}>
+          {partial ? "Part paid" : amountLabel(bill)}
+        </span>
+      </div>
+      <strong>{tableSeat(bill)}</strong>
+    </div>
+    <div className="history-receipt-scroll">
+      <ul className="history-receipt-items">
+        {bill.rounds.flatMap(batch => batch.items.map(item => <li key={item.id} className="pair">
+          <span>
+            {item.quantity} × {item.name} {item.variant_name}
+            {item.addons.map((addOn, index) => <small key={index}>+ {addOn.quantity} × {addOn.name}</small>)}
+            {batch.status === "cancelled" && <small>Cancelled</small>}
+          </span>
+          <strong>{money(item.line_total)}</strong>
+        </li>))}
+      </ul>
+      <div className="pair history-receipt-total"><strong>Total</strong><strong>{money(bill.total)}</strong></div>
+      {partial && <div className="pair"><span>Remaining balance</span><strong>{money(bill.outstanding)}</strong></div>}
+      {bill.payments.length > 0 && <section aria-label="Payment details">
+        <h4>Payment details</h4>
+        <PaymentTrail payments={bill.payments} zone={data.restaurant.time_zone}/>
+      </section>}
+    </div>
+    {canPrint && <button type="button" className="primary history-reprint" disabled={actions.busy} onClick={() => {
+      beforePrint(); actions.print(bill.id);
+    }}><Printer/>Reprint receipt</button>}
+  </>;
+}
+
+function Ledger({ data, actions, recentHistory, compact }) {
   const money = useBillMoney(data.restaurant.currency);
   const [request, load] = useState(firstHistoryPage);
   const [result, setResult] = useState(null);
   const [number, setNumber] = useState("");
-  const [bill, view] = useState(null);
+  const [billId, selectBill] = useState(null);
+  const [detail, setDetail] = useState(null);
   const listRef = useRef(null);
-  const [detailError, fail] = useState("");
   const { page } = request;
   const { version } = data;
   const path = historyPath(request);
@@ -139,14 +179,24 @@ function Ledger({ data, actions, recentHistory }) {
     return () => { active = false; };
   }, [request, path, version, recentHistory]);
 
-  async function open(id) {
-    fail("");
-    try { view(await client.request("orders/" + id + "/")); }
-    catch (e) { fail(e.message); }
+  useEffect(() => {
+    if (billId == null) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
+    client.request("orders/" + billId + "/", { signal }).then(
+      bill => { if (!controller.signal.aborted) setDetail({ id: billId, bill }); },
+      error => { if (!controller.signal.aborted) setDetail({ id: billId, error }); },
+    );
+    return () => controller.abort();
+  }, [billId, version]);
+
+  function closeBill() {
+    selectBill(null);
+    setDetail(null);
   }
   function change(next) {
     if (listRef.current) listRef.current.scrollTop = 0;
-    fail("");
+    closeBill();
     load(next);
   }
   const current = result?.request === request && result.version === version ? result : null;
@@ -155,7 +205,14 @@ function Ledger({ data, actions, recentHistory }) {
   const rows = denied ? null : current?.rows ?? recentHistory.get(path);
   const loading = !current;
   const empty = rows?.results.length === 0;
-  return <>
+  const selection = detail?.id === billId ? detail : null;
+  const receipt = selection?.bill ?
+    <ReceiptDetails bill={selection.bill} data={data} actions={actions} money={money}
+      beforePrint={compact ? closeBill : () => {}}/> :
+    <p className="empty-pos" role={selection?.error ? "alert" : "status"}>
+      {selection?.error?.message || (billId == null ? "Select a bill to see its details." : "Loading bill details…")}
+    </p>;
+  return <div className="history-workspace">
     <section className="box history-panel">
       <header className="history-title">
         <h2>Bill history</h2>
@@ -165,14 +222,16 @@ function Ledger({ data, actions, recentHistory }) {
       </header>
       <HistorySearch request={request} zone={data.restaurant.time_zone} load={change}
         number={number} setNumber={setNumber} empty={empty}/>
-      {(error || detailError) && <p className="alert" role="alert">{error?.message || detailError}</p>}
+      {error && <p className="alert" role="alert">{error.message}</p>}
+      <div className="history-column-labels" aria-hidden="true">
+        {["Bill","Table / seat","Date & time","Method","Status","Amount"].map(label => <span key={label}>{label}</span>)}
+      </div>
       <div ref={listRef} className="history-list" role="region" aria-label="Bill results" tabIndex={0}
         aria-busy={loading}>
         {rows?.results.map(row => <button key={row.id} className="history-row"
-          aria-haspopup="dialog" onClick={() => open(row.id)}>
-          <span className="history-icon"><ReceiptText/></span>
+          aria-haspopup={compact ? "dialog" : undefined} aria-pressed={!compact ? billId === row.id : undefined}
+          onClick={() => selectBill(row.id)}>
           <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>
-          <ChevronRight className="history-chevron"/>
         </button>)}
         {(!rows || empty) && <EmptyBillRows/>}
         {(rows?.previous || rows?.next) && <footer className="history-pages">
@@ -182,8 +241,13 @@ function Ledger({ data, actions, recentHistory }) {
         </footer>}
       </div>
     </section>
-    {bill && <Modal title="Bill details" close={() => view(null)} busy={actions.busy}>
-      <Details order={bill} data={data} actions={{ ...actions, print: id => { view(null); actions.print(id); } }}/>
+    {!compact ? <section className="box history-receipt" aria-label="Bill details">
+      {billId != null && !denied ? <>
+        <button type="button" className="history-receipt-close" aria-label="Close bill details" onClick={closeBill}><X/></button>
+        {receipt}
+      </> : <div className="empty-pos"><ReceiptText/><p>Select a bill to see its details.</p></div>}
+    </section> : billId != null && !denied && <Modal title="Bill details" close={closeBill} busy={actions.busy}>
+      <div className="history-mobile-receipt">{receipt}</div>
     </Modal>}
-  </>;
+  </div>;
 }

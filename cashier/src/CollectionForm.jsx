@@ -52,7 +52,9 @@ function CashInput({ value, set, amount, money, automatic }) {
           <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
             onClick={() => put(k === "⌫" ? value.slice(0,-1) : (automatic ? "" : value) + k)}>{k === "⌫" ? <Delete size={23} /> : k}</button>)}
       </div>
-      <div className="change" aria-live="polite"><span>Change</span><strong>{change}</strong></div>
+      <div className={"change" + (minor(value) > amount ? " has-change" : "")} aria-live="polite">
+        <span>Change</span><strong>{change}</strong>
+      </div>
     </div>
   </div>;
 }

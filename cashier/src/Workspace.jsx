@@ -7,6 +7,7 @@ import { useMoney } from "../../shared/Currency.jsx";
 import { dateTime, seatLabel, amountLabel, payable, submitted } from "./register.js";
 import CollectionForm from "./CollectionForm.jsx";
 import BillItems from "./BillItems.jsx";
+import CancelRound from "./CancelRound.jsx";
 
 const steps = {
   submitted: ["accepted", "Accept"],
@@ -41,11 +42,10 @@ function ItemPhoto({ url }) {
   return <img className="dish" alt="" src={url} referrerPolicy="no-referrer" loading="lazy" onError={() => fail(true)}/>;
 }
 
-export function Round({ batch, number, order, actions, permissions, zone, money }) {
+export function Round({ batch, number, order, actions, permissions, zone, money, cancelRound, cancelling }) {
   const next = steps[batch.status];
   // Only replace controls that were on screen. Older served rounds stay compact.
   const [hadControls] = useState(Boolean(next) && order.status === "open");
-  const [reason, set] = useState(null);
   function update(status, note = "") {
     actions.change("orders/" + order.id + "/rounds/" + batch.id + "/", "PATCH", { status, reason: note });
   }
@@ -65,18 +65,13 @@ export function Round({ batch, number, order, actions, permissions, zone, money 
     {batch.note && <p className="note">{batch.note}</p>}
     {batch.reason && <p>Cancelled · {batch.reason}</p>}
     {order.status === "open" && next && <div className="round-actions">
-      <button className="primary" disabled={actions.busy} onClick={() => update(next[0])}>{next[1]}</button>
-      {permissions.cancel && <button className="danger" disabled={actions.busy} onClick={() => set("")}>Cancel round</button>}
+      <button className="primary" disabled={actions.busy || cancelling} onClick={() => update(next[0])}>{next[1]}</button>
+      {permissions.cancel && cancelRound && <button className="danger" disabled={actions.busy || cancelling}
+        onClick={() => cancelRound(batch.id)}>Cancel round</button>}
     </div>}
     {hadControls && batch.status === "served" && <div className="round-actions" role="status">
       <span><Check size={17}/>Served</span>
     </div>}
-    {reason !== null && <Modal title={"Cancel round " + number + "?"} close={() => set(null)} busy={actions.busy}>
-      <label>Reason<textarea value={reason} onChange={e => set(e.target.value)} maxLength={300}/></label>
-      <button disabled={!reason.trim() || actions.busy} className="danger" onClick={() => {
-        update("cancelled", reason.trim()); set(null);
-      }}>Confirm cancellation</button>
-    </Modal>}
   </section>;
 }
 
@@ -87,7 +82,7 @@ function PaymentNotes({ payment: p, money }) {
   </>;
 }
 
-function PaymentTrail({ payments, zone }) {
+export function PaymentTrail({ payments, zone }) {
   const money = useMoney();
   return payments.map(p => <div className="payment-line" key={p.id}>
     <div className="pair"><b>{p.method.toUpperCase()} {p.card_type}</b><strong>{money(p.amount)}</strong></div>
@@ -96,7 +91,7 @@ function PaymentTrail({ payments, zone }) {
   </div>);
 }
 
-export function Details({ order, data, actions, openOrders = null, paymentMessage = null }) {
+export function Details({ order, data, actions, openOrders = null, paymentMessage = null, cancelRound = null, cancelling = null }) {
   const [transfer, show] = useState(false);
   const [adding, add] = useState(false);
   const { restaurant, permissions } = data;
@@ -124,7 +119,7 @@ export function Details({ order, data, actions, openOrders = null, paymentMessag
     <div className="order-card">
     <div className="bill-lines">
       {order.rounds.map((batch, index) => <Round batch={batch} key={batch.id} number={index+1} order={order} actions={actions}
-        permissions={permissions} zone={restaurant.time_zone} money={format}/>)}
+        permissions={permissions} zone={restaurant.time_zone} money={format} cancelRound={cancelRound} cancelling={cancelling === batch.id}/>)}
       {order.payments.length > 0 && <section className="bill-payments" aria-label="Payment details">
         <h3>Payment details</h3>
         <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
@@ -164,6 +159,7 @@ export function LiveOrders({ data, selected, select, actions, compact }) {
 
 function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const [payment, pay] = useState(false);
+  const [roundToCancel, chooseRound] = useState(null);
   const money = useBillMoney(data.restaurant.currency);
   const { restaurant, permissions } = data;
   const methods = restaurant.payment_methods;
@@ -172,7 +168,16 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const others = order && collectionEnabled ? data.orders.filter(o => o.id !== order.id && payable(o)) : [];
   const supportsSplit = collectionEnabled && (restaurant.partial_payments ||
     (restaurant.split_payments && (others.length > 0 || methods.length > 1)));
+  const cancelIndex = permissions.cancel && order?.status === "open" ?
+    order.rounds.findIndex(round => round.id === roundToCancel && steps[round.status]) : -1;
+  const cancelling = cancelIndex >= 0;
+  const cancelBatch = cancelling ? order.rounds[cancelIndex] : null;
   const paying = compact && payment && canCollect;
+  function confirmCancellation(reason) {
+    if (!cancelBatch) return;
+    actions.change("orders/" + order.id + "/rounds/" + cancelBatch.id + "/", "PATCH", { status: "cancelled", reason });
+    chooseRound(null);
+  }
   const blocked = !canCollect || actions.busy || !!actions.pending.length;
   useEffect(() => {
     if (!canCollect) pay(false);
@@ -184,9 +189,9 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
     {!order && <section className="box empty-pos no-bill" role="status"><Clock3 size={30}/>
       <strong>No open orders</strong>New orders will appear here automatically.
     </section>}
-    {order && !paying && <section className="box detail" aria-busy={actions.saving}>
+    {order && !paying && (!compact || !cancelling) && <section className="box detail" aria-busy={actions.saving}>
       <Details order={order} actions={actions} data={data} openOrders={openOrders}
-        paymentMessage={compact ? null : unavailable}/>
+        paymentMessage={compact ? null : unavailable} cancelRound={chooseRound} cancelling={roundToCancel}/>
       {compact && (canCollect ?
         <button className="primary collect-now" disabled={blocked} onClick={() => pay(true)}>
           Collect {money(order.outstanding)}</button> :
@@ -196,7 +201,9 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
       <button aria-label="Back to order" onClick={() => pay(false)}><ChevronLeft/>Payment</button>
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
-    {(!compact || paying) && <section className="box checkout" aria-label="Payment">
+    {cancelling ? <CancelRound key={cancelBatch.id} order={order} batch={cancelBatch} number={cancelIndex + 1}
+      money={money} close={() => chooseRound(null)} confirm={confirmCancellation} busy={actions.busy}/> :
+      (!compact || paying) && <section className="box checkout" aria-label="Payment">
       <CollectionForm key={[order?.outstanding,order?.rounds.at(-1)?.id,...methods,
         restaurant.partial_payments,restaurant.split_payments].join("-")}
         order={order} others={others} supportsSplit={supportsSplit}

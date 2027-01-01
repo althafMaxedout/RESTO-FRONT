@@ -263,7 +263,7 @@ function Register({ user, signOut, appearance }) {
               <p>{install.standalone ? "Running as an installed app." : "Open this site over HTTPS or localhost. Choose Install app in your browser when available."}</p>}
             {install.update && <button disabled={actions.busy} onClick={install.apply}>Reload to update</button>}
             <p>Printing uses the browser print dialog. Match the paper width there or choose Save as PDF.</p>
-          </section> : <History key={String(viewTotals)} actions={actions} data={data} recentHistory={recentHistory}/>}
+          </section> : <History key={String(viewTotals)} actions={actions} data={data} recentHistory={recentHistory} compact={compact}/>}
       </main>
     </div>
     {account && <Modal title={account === "appearance" ? "Theme & colors" : "Cashier account"}

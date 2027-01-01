@@ -9,6 +9,7 @@ const palettes = [
   ["blue", "Cobalt"],
   ["violet", "Orchid"],
   ["amber", "Coffee"],
+  ["ember", "Ember"],
 ];
 
 function readPalette() {

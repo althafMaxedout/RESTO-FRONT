@@ -87,12 +87,22 @@
     --preset-night-action:#ffd488;
   }
 
+  .palette-ember, [data-palette=ember] {
+    --preset-day-base:#f5ebe5;
+    --preset-day-panel:#fffaf5;
+    --preset-day-action:#ff985d;
+    --preset-night-base:#241814;
+    --preset-night-panel:#36241e;
+    --preset-night-action:#ffae80;
+  }
+
   :where(.cashier,.palette-choice) {
     --preset-base:var(--preset-day-base);
     --preset-panel:var(--preset-day-panel);
     --preset-action:var(--preset-day-action);
     --preset-label:white;
   }
+  :root:not([data-theme=dark]) :is(.palette-ember,[data-palette=ember]) { --preset-label:#271308; }
   :root[data-theme=dark] :where(.cashier,.palette-choice) {
     --preset-base:var(--preset-night-base);
     --preset-panel:var(--preset-night-panel);
@@ -121,7 +131,7 @@
   .cashier:not(.palette-classic) .register button:focus-visible { outline-color:var(--selected); }
 
   .theme-presets legend { margin-bottom:8px; font-weight:630; }
-  .palette-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+  .palette-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
   .register .palette-choice {
     flex-direction:column; gap:5px; min-height:64px; padding:5px;
     font-size:12px; border-radius:10px; border:1px solid var(--border);
@@ -207,4 +217,20 @@
     border-radius:8px; background:var(--tile); cursor:pointer;
   }
   .register .reset-colors { margin-top:8px; }
+}
+
+@media screen {
+  .cashier.palette-ember .register {
+    --billing-tint:color-mix(in srgb,var(--selected) 24%,var(--panel));
+    --billing-total:#a34213;
+  }
+  :root[data-theme=dark] .cashier.palette-ember .register { --billing-total:var(--selected); }
+  .palette-ember .register .ticket[aria-pressed=true] {
+    background:#201610; color:#fff; box-shadow:inset 0 0 0 2px var(--selected);
+  }
+  .palette-ember .register .ticket[aria-pressed=true] small { color:#fff; }
+  .palette-ember .grand-total strong { color:var(--billing-total); }
+  .palette-ember .collection .due { background:var(--billing-tint); border-radius:var(--corner); box-shadow:0 0 0 3px var(--billing-tint); }
+  .register .change.has-change { background:#ddf4e5; color:#12552d; }
+  :root[data-theme=dark] .register .change.has-change { background:var(--night-success-bg); color:var(--night-success); }
 }

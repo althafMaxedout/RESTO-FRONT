@@ -219,14 +219,14 @@ try {
     if (width === 1366) {
       await openAppearance();
       const backgrounds = new Set();
-      for (const name of ["Classic","Coastal","Cobalt","Orchid","Coffee"]) {
+      for (const name of ["Classic","Coastal","Cobalt","Orchid","Coffee","Ember"]) {
         await btn(name).click();
         assert.equal(await btn(name).getAttribute("aria-pressed"),"true");
         const colors = await paletteColors();
         assert.deepEqual(colors,await previewColors(name));
         backgrounds.add(colors[0]);
       }
-      assert.equal(backgrounds.size,5);
+      assert.equal(backgrounds.size,6);
       await btn("Classic").click();
       await btn("Close").click();
     }
@@ -486,13 +486,21 @@ try {
       assert.equal(await billRows.count(),1);
       await billRows.getByText("Cash + UPI",{exact:true}).waitFor();
       await billRows.first().click();
-      const billDetails = page.getByRole("dialog",{name:"Bill details"});
+      const billDetails = page.getByRole(mobile ? "dialog" : "region",{name:"Bill details",exact:true});
+      if (mobile) {
+        const bounds = await billDetails.boundingBox();
+        assert.equal(bounds.width,width);
+        assert.equal(bounds.height,height);
+      } else {
+        assert.equal(await page.getByRole("dialog",{name:"Bill details"}).count(),0);
+        assert.equal(await billRows.first().getAttribute("aria-pressed"),"true");
+      }
       const paymentDetails = billDetails.getByRole("region",{name:"Payment details"});
       await paymentDetails.getByText(/Transaction #201/).waitFor();
       await paymentDetails.getByText(/UPI-9001/).waitFor();
-      await billDetails.getByRole("button",{name:"Receipt",exact:true}).waitFor();
+      await billDetails.getByRole("button",{name:"Reprint receipt",exact:true}).waitFor();
       assert.equal(await paymentDetails.locator(".payment-line").count(),2);
-      await btn("Close").click();
+      await billDetails.getByRole("button",{name:mobile ? "Close" : "Close bill details",exact:true}).click();
 
       await btn("Filters").click();
       await btn("Status, Paid").click();
@@ -557,10 +565,36 @@ try {
       await page.route(roundPath, async route => {
         assert.equal(route.request().method(),"PATCH");
         await roundResponse.promise;
-        last.status = route.request().postDataJSON().status;
+        const payload = route.request().postDataJSON();
+        last.status = payload.status;
+        if (payload.status === "cancelled") {
+          assert.match(payload.reason,/^Duplicate order.*Entered twice$/);
+          last.reason = payload.reason;
+        }
         return route.fulfill({json:active});
       });
       await btn("Billing").click();
+      await refresh();
+      await page.locator(".round:nth-child(9).submitted").waitFor();
+      const round = page.locator(".round:nth-child(9)");
+      await round.getByRole("button",{name:"Cancel round",exact:true}).click();
+      const cancellation = page.getByRole("region",{name:"Cancel round 9?",exact:true});
+      assert.equal(await page.getByRole("dialog",{name:"Cancel round 9?"}).count(),0);
+      assert(await cancellation.getByRole("button",{name:"Confirm cancellation"}).isDisabled());
+      await cancellation.getByRole("button",{name:"Keep round"}).click();
+      await round.getByRole("button",{name:"Cancel round",exact:true}).click();
+      await cancellation.getByRole("radio",{name:"Duplicate order"}).check();
+      await cancellation.getByLabel("Notes (optional)").fill("Entered twice");
+      roundResponse = Promise.withResolvers();
+      try {
+        await cancellation.getByRole("button",{name:"Confirm cancellation"}).click();
+      } finally {
+        roundResponse.resolve();
+      }
+      await page.locator(".round:nth-child(9).cancelled").waitFor();
+      assert.equal(await page.locator(".round.served").count(),8);
+      last.status = "submitted";
+      delete last.reason;
       await refresh();
       await page.locator(".round:nth-child(9).submitted").waitFor();
       await page.locator(".bill-lines").evaluate(el => el.scrollTop = el.scrollHeight);
