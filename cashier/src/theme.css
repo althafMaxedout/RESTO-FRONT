@@ -234,3 +234,39 @@
   .register .change.has-change { background:#ddf4e5; color:#12552d; }
   :root[data-theme=dark] .register .change.has-change { background:var(--night-success-bg); color:var(--night-success); }
 }
+
+@media screen {
+  .collection[data-cash-payment] {
+    --cash-highlight:#ffe6d2;
+    --cash-highlight-ink:#331e14;
+    --cash-action:#ff985d;
+    --cash-action-ink:#21150f;
+    --cash-method:#171618;
+    --cash-method-ink:#fff;
+  }
+  :root[data-theme=dark] .collection[data-cash-payment] {
+    --cash-highlight:#503024;
+    --cash-highlight-ink:#ffe8da;
+    --cash-action:#ffae80;
+    --cash-method:#f5eeea;
+    --cash-method-ink:#21150f;
+  }
+  .register .collection[data-cash-payment] .due {
+    background:var(--cash-highlight); color:var(--cash-highlight-ink);
+    border-radius:var(--corner); box-shadow:0 0 0 3px var(--cash-highlight);
+  }
+  .register .collection[data-cash-payment] .methods button[aria-pressed=true] {
+    background:var(--cash-method); color:var(--cash-method-ink);
+  }
+  .register .collection[data-cash-payment] .methods .cash-selected-check { width:1em; height:1em; }
+  .register .collection[data-cash-payment] .quick button[data-highlight] {
+    background:var(--cash-highlight); color:var(--cash-highlight-ink);
+    border-color:var(--cash-action);
+  }
+  .register .collection[data-cash-payment] .collect-footer .primary {
+    background:var(--cash-action); color:var(--cash-action-ink);
+  }
+  @container payment (width < 390px) {
+    .register .collection[data-cash-payment] .methods .cash-selected-check { display:none; }
+  }
+}

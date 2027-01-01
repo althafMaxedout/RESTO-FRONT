@@ -166,11 +166,11 @@
   display:inline-flex; align-items:center; gap:4px; white-space:nowrap;
   justify-self:start; border-radius:100px; padding:4px 7px; font-size:.87em; font-weight:620;
 }
-.history-status svg { display:none; }
+.history-row .history-status svg { display:none; }
 .history-cancelled {
   color:#922735; background:#ffeded;
 }
-:root[data-theme=dark] .history-cancelled { color:var(--night-error); background:var(--night-error-bg); }
+:root[data-theme=dark] .tag.history-cancelled { color:var(--night-error); background:var(--night-error-bg); }
 .register .history-placeholder { min-height:49px; border-radius:10px; background:var(--tile); }
 .history-placeholder .history-status { width:3.8em; height:1.7em; background:var(--subtle); }
 .history-placeholder .loading-line { min-width:1.1em; }

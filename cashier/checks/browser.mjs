@@ -24,6 +24,8 @@ const cashPayment = {id:101, method:"cash", amount:"75.00", collection:201, oper
 const paidBill = {...orders[0],id:101,status:"paid",closed_at:now,paid_amount:"125.00",
   payments:[cashPayment,{id:102,method:"upi",amount:"50.00",collection:202,operator:user.username,at:now,reference:"UPI-9001"}]};
 const partPaidBill = {...orders[1],id:102,payment_status:"partial",collected:"75.00",outstanding:"50.00",payments:[cashPayment]};
+const cancelledBill = {...orders[2],id:103,status:"cancelled",closed_at:now,total:"0.00",outstanding:"0.00",
+  rounds:orders[2].rounds.map(round => ({...round,status:"cancelled"}))};
 const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "paid";
 const errors = [];
 let sends = 0;
@@ -66,6 +68,10 @@ await context.route("**/*", async route => {
     return route.fulfill({status:204});
   }
   if (path === "/api/orders/101/") return json(paidBill);
+  if (path === "/api/orders/102/") return json(partPaidBill);
+  if (path === "/api/orders/103/") return json(cancelledBill);
+  if (path === "/api/orders/" && url.searchParams.get("status") === "cancelled")
+    return list(url.searchParams.has("method") ? [] : [cancelledBill]);
   if (path === "/api/orders/" && url.searchParams.get("status") === "paid") return list([paidBill]);
   if (path === "/api/orders/" && url.searchParams.get("payment") === "partial") return list([partPaidBill]);
   if (path === "/api/orders/") return list(orders);
@@ -500,7 +506,9 @@ try {
       await paymentDetails.getByText(/UPI-9001/).waitFor();
       await billDetails.getByRole("button",{name:"Reprint receipt",exact:true}).waitFor();
       assert.equal(await paymentDetails.locator(".payment-line").count(),2);
-      await billDetails.getByRole("button",{name:mobile ? "Close" : "Close bill details",exact:true}).click();
+      await billDetails.locator(".history-status.green").getByText("Paid",{exact:true}).waitFor();
+      const closeDetails = () => billDetails.getByRole("button",{name:mobile ? "Close" : "Close bill details",exact:true}).click();
+      await closeDetails();
 
       await btn("Filters").click();
       await btn("Status, Paid").click();
@@ -510,6 +518,18 @@ try {
       await billRows.getByText("Bill #102",{exact:true}).waitFor();
       await billRows.getByText("Part paid",{exact:true}).waitFor();
       await fit();
+      await billRows.first().click();
+      await billDetails.locator(".history-status.amber").getByText("Part paid",{exact:true}).waitFor();
+      await closeDetails();
+      await btn("Filters").click();
+      await btn("Status, Part paid").click();
+      await page.getByRole("option",{name:"Cancelled"}).click();
+      await btn("Apply filters").click();
+      await billRows.locator(".history-status.history-cancelled").getByText("Cancelled",{exact:true}).waitFor();
+      await billRows.first().click();
+      await billDetails.locator(".history-status.history-cancelled").getByText("Cancelled",{exact:true}).waitFor();
+      assert.equal(await billDetails.getByRole("button",{name:"Reprint receipt"}).count(),0);
+      await closeDetails();
       await btn("Clear search").click();
       await loaded();
       await billRows.getByText("Bill #101",{exact:true}).waitFor();
@@ -722,6 +742,10 @@ try {
       await received.blur();
       assert.equal(await received.inputValue(), amount);
     }
+    const backgrounds = selector => page.locator(selector).evaluate(el => getComputedStyle(el).backgroundColor);
+    assert.equal(await backgrounds(".collection .due"),"rgb(255, 230, 210)");
+    assert.equal(await backgrounds(".collection .methods button[aria-pressed=true]"),"rgb(23, 22, 24)");
+    assert.equal(await backgrounds(".collection .collect-footer .primary"),"rgb(255, 152, 93)");
     const shortcuts = btn("Cash shortcuts");
     const initialY = (await shortcuts.boundingBox()).y;
     await shortcuts.click();
@@ -742,8 +766,12 @@ try {
       await page.setViewportSize({width,height});
     }
     await btn("Exact").click();
+    assert.equal(await backgrounds(".quick button[data-highlight]"),"rgb(255, 230, 210)");
+    assert.equal(await page.locator(".change.has-change").count(),0);
     await btn("Clear input").click();
     await btn("+200").click();
+    assert.equal(await backgrounds(".quick button[data-highlight]"),"rgb(255, 230, 210)");
+    assert.equal(await backgrounds(".change.has-change"),"rgb(221, 244, 229)");
     await btn("Cash shortcuts").click();
     assert.equal(await page.locator(".change strong").innerText(),new Intl.NumberFormat(undefined, {style:"currency",currency:shop.currency,minimumFractionDigits:0}).format(75));
     const pay = page.locator(".collect-footer button");

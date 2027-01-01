@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./collection.css";
-import { Banknote, Send, CreditCard, Delete, ChevronDown, Minus, Plus } from "lucide-react";
+import { Banknote, Send, CreditCard, CircleCheck, Delete, ChevronDown, Minus, Plus } from "lucide-react";
 import { client } from "./register.js";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { minor, decimal, shareFor } from "./money.js";
@@ -27,8 +27,14 @@ function CashInput({ value, set, amount, money, automatic }) {
   // Keep the input numeric and stable across focus changes. Format only the readout.
   const display = value && !value.endsWith(".") ? money(minor(value)) : value;
   const [quick, showQuick] = useState(false);
-  const change = money(Math.max(0, minor(value) - amount));
-  const put = next => { if (/^\d{0,12}(\.\d{0,2})?$/.test(next)) set(next); };
+  const [lastShortcut, markShortcut] = useState(null);
+  const tendered = minor(value);
+  const change = money(Math.max(0, tendered - amount));
+  function put(next, shortcut = null) {
+    if (!/^\d{0,12}(\.\d{0,2})?$/.test(next)) return;
+    set(next);
+    markShortcut(shortcut);
+  }
   return <div className="cash-pad">
     <div className="cash-entry">
       <button type="button" className="quick-toggle" aria-label="Cash shortcuts" aria-expanded={quick}
@@ -42,9 +48,12 @@ function CashInput({ value, set, amount, money, automatic }) {
       </span>
     </div>
     {quick && <div className="quick">
-      <button type="button" onClick={() => set(null)}>Exact</button>
-      {[100, 200, 500].map(n => <button key={n} type="button" onClick={() => put(decimal((minor(value) || 0) + n * 100))}>+{n}</button>)}
-      <button type="button" aria-label="Clear input" onClick={() => set("")}>Clear</button>
+      <button type="button" data-highlight={tendered === amount && amount > 0 ? "" : undefined}
+        onClick={() => { set(null); markShortcut(null); }}>Exact</button>
+      {[100, 200, 500].map(n => <button key={n} type="button"
+        data-highlight={lastShortcut === n ? "" : undefined}
+        onClick={() => put(decimal((tendered || 0) + n * 100), n)}>+{n}</button>)}
+      <button type="button" aria-label="Clear input" onClick={() => put("")}>Clear</button>
     </div>}
     <div className="keypad">
       <div className="keys">
@@ -52,8 +61,8 @@ function CashInput({ value, set, amount, money, automatic }) {
           <button type="button" key={k} aria-label={k === "⌫" ? "Backspace" : k}
             onClick={() => put(k === "⌫" ? value.slice(0,-1) : (automatic ? "" : value) + k)}>{k === "⌫" ? <Delete size={23} /> : k}</button>)}
       </div>
-      <div className={"change" + (minor(value) > amount ? " has-change" : "")} aria-live="polite">
-        <span>Change</span><strong>{change}</strong>
+      <div className={"change" + (tendered > amount ? " has-change" : "")} aria-live="polite">
+        <span>Change to return</span><strong>{change}</strong>
       </div>
     </div>
   </div>;
@@ -146,7 +155,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
   ];
   const splitLabel = editing ? "Cancel split" : split ? "Edit split" : "Split bill";
 
-  return <form className="collection" onSubmit={e => {
+  return <form className="collection" data-cash-payment={method === "cash" && !editing ? "" : undefined} onSubmit={e => {
     e.preventDefault();
     if (editing) {
       if (!busy && valid) { setCash(null); setSplit("ready"); }
@@ -209,7 +218,10 @@ export default function CollectionForm({ order, others, settings, busy, record, 
         </fieldset> : <fieldset disabled={busy} className={mixed || method !== "cash" ? "payment-scroll" : undefined}>
       {!mixed && <div className="methods">{methods.map(k => {
         const [Icon, name] = methodsUI[k];
-        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={20}/>{name}</button>;
+        return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}>
+          <Icon size={20}/>{name}
+          {k === "cash" && method === "cash" && <CircleCheck className="cash-selected-check" aria-hidden="true"/>}
+        </button>;
       })}</div>}
       {mixed && <div className="mixed-summary">{payments.map(p =>
         <div key={p.method} className="pair"><span>{methodsUI[p.method][1]}</span><strong>{format(p.amount)}</strong></div>)}</div>}

@@ -88,9 +88,24 @@ function HistorySearch({ request, zone, load, number, setNumber, empty }) {
   </>;
 }
 
+function isPartPaid(order) {
+  return order.status === "open" && order.payment_status === "partial";
+}
+
+const billStatuses = {
+  paid: ["Paid", "green", CircleCheck],
+  cancelled: ["Cancelled", "history-cancelled", CircleX],
+  partial: ["Part paid", "amber", Clock3],
+};
+
+function BillStatus({ order }) {
+  const status = isPartPaid(order) ? "partial" : order.status;
+  const [label, tone, Mark] = billStatuses[status] ?? [amountLabel(order), "", Clock3];
+  return <span className={"tag history-status " + tone}><Mark aria-hidden="true"/>{label}</span>;
+}
+
 function BillRow({ order, zone, money }) {
-  const partial = order.status === "open" && order.payment_status === "partial";
-  const Mark = partial ? Clock3 : order.status === "cancelled" ? CircleX : CircleCheck;
+  const partial = isPartPaid(order);
   const payments = order.payments ?? [];
   const paymentMethods = methods
     .filter(([,key]) => payments.some(payment => payment.method === key) || order.payment_method === key)
@@ -102,9 +117,7 @@ function BillRow({ order, zone, money }) {
     <span className="history-location">{tableSeat(order)}</span>
     <time className="history-when" dateTime={date}>{dateTime(date,zone)}</time>
     <span className="history-method">{paymentMethods.join(" + ") || "—"}</span>
-    <span className={"history-status " + (partial ? "amber" : order.status === "paid" ? "green" : "history-cancelled")}>
-      <Mark/>{partial ? "Part paid" : amountLabel(order)}
-    </span>
+    <BillStatus order={order}/>
     <strong>{money(partial ? order.collected : order.status === "cancelled" ? 0 : order.paid_amount ?? order.total)}</strong>
   </>;
 }
@@ -123,15 +136,12 @@ function EmptyBillRows() {
 function ReceiptDetails({ bill, data, actions, money, beforePrint }) {
   const canPrint = bill.status !== "cancelled" &&
     (data.permissions.reprint || !bill.events.some(event => event.action === "receipt"));
-  const paid = bill.status === "paid";
-  const partial = bill.status === "open" && bill.payment_status === "partial";
+  const partial = isPartPaid(bill);
   return <>
     <div className="history-receipt-heading">
       <div className="pair">
         <h3>Bill #{bill.id}</h3>
-        <span className={"tag " + (paid ? "green" : partial ? "amber" : "history-cancelled")}>
-          {partial ? "Part paid" : amountLabel(bill)}
-        </span>
+        <BillStatus order={bill}/>
       </div>
       <strong>{tableSeat(bill)}</strong>
     </div>
