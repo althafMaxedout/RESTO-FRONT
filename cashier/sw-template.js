@@ -19,6 +19,8 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (request.method !== "GET" || request.headers.has("Authorization") || url.origin !== self.location.origin ||
       url.pathname.startsWith("/api/") || url.search) return;
+  // Let the tunnel authorize the page before showing the cached cashier shell.
+  if (request.mode === "navigate" && url.hostname.endsWith(".devtunnels.ms")) return;
   const asset = url.pathname === "/" ? "/index.html" : url.pathname;
   if (!assets.has(asset)) return;
   event.respondWith(caches.open(cacheName).then(cache => cache.match(asset)).then(hit => hit || fetch(request)));
