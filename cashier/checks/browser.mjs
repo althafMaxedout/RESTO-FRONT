@@ -649,22 +649,32 @@ try {
     await split.waitFor();
     await paymentFits();
     await split.click();
-    await page.locator(".split-options select").selectOption("item");
+    assert.equal(await page.getByRole("dialog",{name:"Split bill"}).count(),0);
+    await btn("Selected items").click();
     await btn("Pay for one more Coffee").click();
     assert.equal(await btn("Pay for one more Coffee").isDisabled(), true);
     await page.getByLabel("Use multiple payment methods").check();
     assert.equal(await page.locator(".methods").count(),0);
+    await page.getByLabel("Cash amount").fill("75");
+    await page.getByLabel("Card amount").fill("50");
+    await btn("Continue to payment").click();
+    await page.getByLabel("Terminal reference").waitFor();
+    assert.equal(await page.getByLabel("Cash received",{exact:true}).inputValue(),"75.00");
+    await btn("Edit split").click();
     await page.getByLabel("Use multiple payment methods").uncheck();
-    await btn("Apply split").click();
+    await btn("Continue to payment").click();
     await page.locator(".checkout .due").getByRole("button",{name:"Edit split"}).waitFor();
     assert.equal(await btn("Split bill").count(),0);
     await paymentFits();
     await btn("Edit split").click();
-    await btn("Close split and reset to full bill").click();
+    await btn("Cancel split").click();
     await split.waitFor();
     await page.locator(".cash-pad").waitFor();
     await fit();
     const received = page.getByLabel("Cash received", {exact:true});
+    assert.equal(await received.inputValue(),"125.00");
+    await btn("2").click();
+    assert.equal(await received.inputValue(),"2");
     for (const amount of ["1500", "205.50", "150"]) {
       await received.fill(amount);
       await received.blur();
@@ -712,6 +722,8 @@ try {
     await page.getByLabel("UPI transaction reference").waitFor();
     await btn("Card").click();
     await page.getByLabel("Terminal reference").waitFor();
+    await btn("Credit").click();
+    assert.equal(await btn("Credit").getAttribute("aria-pressed"),"true");
     await btn("Cash").click();
     if (width===1366) {
       await pay.click();
@@ -741,11 +753,18 @@ try {
       await page.route(url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open",
         route => route.fulfill({json:{count:openOrders.length, next:null, previous:null, results:openOrders}}));
       await page.route("**/api/collections/", route => {
-        const id = route.request().postDataJSON().bills[0].order_id;
+        const {bills,payments} = route.request().postDataJSON();
+        const {order_id:id,amount} = bills[0];
         const order = openOrders.find(entry => entry.id === id);
         assert(order);
-        openOrders = openOrders.filter(entry => entry.id !== id);
-        return route.fulfill({json:[{...order,status:"paid",outstanding:"0.00"}]});
+        const outstanding = (Number(order.outstanding) - Number(amount)).toFixed(2);
+        assert.equal(payments[0].amount,amount);
+        assert.equal(payments[0].cash_received,amount);
+        const updated = { ...order, outstanding,
+          collected:(Number(order.collected) + Number(amount)).toFixed(2),
+          status:outstanding === "0.00" ? "paid" : "open" };
+        openOrders = openOrders.map(entry => entry.id === id ? updated : entry).filter(entry => entry.status === "open");
+        return route.fulfill({json:[updated]});
       });
       await refresh();
       const workspace = page.locator(".workspace-pos");
@@ -759,10 +778,18 @@ try {
       const before = await columns();
       assert.equal(before.length, 3);
       const payCurrentBill = async () => {
-        await received.fill("125");
         await pay.click();
         await page.getByRole("dialog").getByRole("button",{name:/Confirm .* received/}).click();
       };
+      await split.click();
+      await btn("Partial amount").click();
+      await page.getByLabel("Partial amount",{exact:true}).fill("25");
+      await btn("Continue to payment").click();
+      assert.equal(await received.inputValue(),"25.00");
+      await payCurrentBill();
+      await split.waitFor();
+      assert.equal(await received.inputValue(),"100.00");
+      assert.equal(await btn("Edit split").count(),0);
       await payCurrentBill();
       await notifications.getByText("1",{exact:true}).waitFor();
       await notifications.click();
@@ -790,7 +817,7 @@ try {
       await refresh();
       await workspace.locator(".detail").getByText("Order #4").waitFor();
       await workspace.getByRole("button",{name:"Confirm payment"}).waitFor();
-      assert.equal(await received.inputValue(),"");
+      assert.equal(await received.inputValue(),"125.00");
       assert.deepEqual(await columns(),before);
       await page.route("**/api/me/", route => route.fulfill({status:401,json:{detail:"Your session ended."}}));
       await page.reload();
