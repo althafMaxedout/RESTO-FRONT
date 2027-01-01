@@ -46,7 +46,6 @@
 .register :is(button,input,select,textarea) { letter-spacing:-.02em; }
 .register button { font-weight:570; color:var(--ink); background:var(--tile); border-color:var(--outline); }
 .register button:enabled:hover { background:var(--hover); }
-.register button:active:enabled { transform:translateY(1px); }
 .register button:focus-visible { outline:3px solid #669bd9; }
 .register button.primary,.register button.primary:enabled:hover {
   background:var(--selected); color:var(--reverse); border-color:transparent;

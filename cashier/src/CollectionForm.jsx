@@ -34,12 +34,17 @@ function CashInput({ value, set, amount, money }) {
       <button type="button" className="quick-toggle" aria-label="Cash shortcuts" aria-expanded={quick}
         onClick={() => showQuick(!quick)}>Cash received<ChevronDown size={15}/></button>
       <span className="received-field">
-        <input inputMode="decimal" aria-label="Cash received" value={value}
+        <input inputMode="none" aria-label="Cash received" value={value}
           placeholder={money(0)} onChange={e => put(e.target.value)} required />
         {value && <span aria-hidden="true" className="received-value"
           style={{fontSize: "min(var(--cash-size), " + 140 / Math.max(display.length, 4) + "cqw)"}}>{display}</span>}
       </span>
     </div>
+    {quick && <div className="quick">
+      <button type="button" onClick={() => set(decimal(amount))}>Exact</button>
+      {[100, 200, 500].map(n => <button key={n} type="button" onClick={() => put(decimal((minor(value) || 0) + n * 100))}>+{n}</button>)}
+      <button type="button" aria-label="Clear input" onClick={() => set("")}>Clear</button>
+    </div>}
     <div className="keypad">
       <div className="keys">
         {["1","2","3","4","5","6","7","8","9","⌫","0","."].map(k =>
@@ -48,32 +53,28 @@ function CashInput({ value, set, amount, money }) {
       </div>
       <div className="change" aria-live="polite"><span>Change</span><strong>{change}</strong></div>
     </div>
-    {quick && <div className="quick">
-      <button type="button" onClick={() => set(decimal(amount))}>Exact</button>
-      {[100, 200, 500].map(n => <button key={n} type="button" onClick={() => put(decimal((minor(value) || 0) + n * 100))}>+{n}</button>)}
-      <button type="button" aria-label="Clear input" onClick={() => set("")}>Clear</button>
-    </div>}
   </div>;
 }
 
-export default function CollectionForm({ order, others, settings, busy, record, splitActive, closeSplit }) {
+export default function CollectionForm({ order, others, settings, busy, record, split, setSplit }) {
   const format = useBillMoney(settings.currency);
   const options = useRef(null);
+  const editing = split === "edit";
   useEffect(() => {
-    if (splitActive) {
-      options.current?.scrollIntoView({ block: "nearest" });
-      options.current?.querySelector("select,summary")?.focus({preventScroll:true});
-    }
-  }, [splitActive]);
+    if (!editing) return;
+    const dialog = options.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [editing]);
   const money = n => Number.isSafeInteger(n) ? format(n / 100) : "—";
   const [selected, setSelected] = useState([]);
   const [mode, setMode] = useState("full");
-  const [split, setSplit] = useState(2);
+  const [people, setPeople] = useState(2);
   const [items, setItems] = useState({});
   const [portion, setPortion] = useState("");
   const methods = settings.payment_methods;
   const [choice, setMethod] = useState(null);
-  const mixed = splitActive && settings.split_payments && methods.length > 1 && choice === "mixed";
+  const mixed = split && settings.split_payments && methods.length > 1 && choice === "mixed";
   const method = mixed ? "mixed" : methods.includes(choice) ? choice : methods[0];
   const [parts, setParts] = useState({});
   const [cash, setCash] = useState("");
@@ -85,7 +86,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
   const selectedLines = lines.filter(i => items[i.id]);
   const group = others.filter(o => o.service_table === order.service_table);
   const more = others.filter(o => selected.includes(o.id));
-  const share = mode === "equal" ? shareFor(due, Number(split)) : mode === "amount" ? minor(portion) :
+  const share = mode === "equal" ? shareFor(due, Number(people)) : mode === "amount" ? minor(portion) :
     mode === "item" ? selectedLines.reduce((n, i) => n + minor(i.unit_price) * items[i.id], 0) : due;
   const total = share + (mode === "full" ? more.reduce((n, o) => n + minor(o.outstanding), 0) : 0);
   const payments = method === "mixed" ? Object.entries(parts).filter(([key, value]) => methods.includes(key) && minor(value) > 0)
@@ -107,20 +108,41 @@ export default function CollectionForm({ order, others, settings, busy, record, 
     return { ...p, reference: refs[p.method]?.trim(), ...card };
   }) };
   const signature = JSON.stringify(payload);
+  function resetSplit() {
+    setMode("full"); setSelected([]); setItems({}); setCash(""); setParts({}); setMethod(null); setSplit(null);
+  }
+  const references = payments.filter(p => p.method !== "cash").map(p => <div key={p.method} className="external">
+        {p.method === "card" && <>
+          <label>Card type<select {...field("type")} value={refs.type || "debit"}>
+            <option value="debit">Debit</option><option value="credit">Credit</option>
+          </select></label>
+          <label>Terminal reference<input autoComplete="off" required minLength={4} maxLength={32} {...field("terminal")}/></label>
+        </>}
+        <label>{p.method === "upi" ? "UPI transaction" : "Payment"} reference
+          <input required minLength={4} maxLength={64} autoComplete="off" {...field(p.method)} /></label>
+        <small>Manual record only. Verify receipt with the provider. Never enter a card number, PIN or security code.</small>
+      </div>);
+
   return <form className="collection" onSubmit={e => {
     e.preventDefault();
+    if (editing) {
+      if (!busy && valid) setSplit("ready");
+      return;
+    }
     if (!busy && canSubmit && !review) setReview(signature);
   }}>
     <div className="checkout-body">
       {minor(order.collected) > 0 && <div className="pair paid-before">
         <span>Bill {format(order.total)}</span><span>Paid {format(order.collected)}</span></div>}
-      <div className="due"><span>Amount due</span><strong>{money(due)}</strong></div>
-    <fieldset disabled={busy}>
-      {splitActive && <div className="split-options" ref={options}>
-      <div className="pair"><b>Split bill</b>
-        <button type="button" aria-label="Close split and reset to full bill" onClick={() => {
-          setMode("full"); setSelected([]); setItems({}); setCash(""); setParts({}); setMethod(null); closeSplit();
-        }}><X size={16}/></button>
+      <div className="due">
+        <span>{split === "ready" ? (mixed && cashPart ? "Cash due" : "Collect now") : "Amount due"}</span>
+        <strong>{money(split === "ready" ? (mixed && cashPart ? cashDue : total) : due)}</strong>
+        {split === "ready" && <button type="button" disabled={busy} onClick={() => setSplit("edit")}>Edit split</button>}
+      </div>
+    {editing ? <dialog ref={options} aria-label="Split bill" onCancel={e => { e.preventDefault(); resetSplit(); }}>
+      <div className="split-options">
+      <div className="pair"><h2>Split bill</h2>
+        <button type="button" aria-label="Close split and reset to full bill" onClick={resetSplit}><X size={16}/></button>
       </div>
       {enabled("partial_payments") &&
       <label>Collect<select value={mode} onChange={e => setMode(e.target.value)}>
@@ -133,7 +155,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
       {mode === "amount" && <label>Partial amount<input type="number" min="0.01" step=".01" max={decimal(due)}
         value={portion} onChange={e => setPortion(e.target.value)} required /></label>}
       {mode === "equal" && <label>People still to pay<input type="number" min="2" max={Math.min(due, 100)}
-        value={split} onChange={e => setSplit(Number(e.target.value))} required />
+        value={people} onChange={e => setPeople(Number(e.target.value))} required />
         <small>Collect this share now. Divide the remaining balance among the remaining people next.</small></label>}
       {mode === "item" && lines.filter(i => i.quantity > i.settled_quantity).map(i => {
         const count = items[i.id] || 0;
@@ -162,33 +184,28 @@ export default function CollectionForm({ order, others, settings, busy, record, 
         <input type="checkbox" checked={mixed} onChange={e => setMethod(e.target.checked ? "mixed" : null)}/>
         Use multiple payment methods
       </label>}
+      {mixed && <>{methods.map(k => <label key={k}>{k.toUpperCase()}
+        <input type="number" min="0" step=".01" value={parts[k] ?? ""} onChange={e => setParts({ ...parts, [k]: e.target.value })} />
+      </label>)}<p>Unallocated · {money(total - allocated)}</p>{references}</>}
       <div className="pair"><span>Collect now</span><b>{money(total)}</b></div>
-      </div>}
+      <button className="primary" type="submit" disabled={busy || !valid}>Apply split</button>
+      </div>
+    </dialog> : <fieldset disabled={busy}>
       {!mixed && <div className="methods">{methods.map(k => {
         const [Icon, name] = methodsUI[k];
         return <button type="button" key={k} aria-pressed={k === method} onClick={() => setMethod(k)}><Icon size={20}/>{name}</button>;
       })}</div>}
-      {method === "mixed" && <>{methods.map(k => <label key={k}>{k.toUpperCase()}
-        <input type="number" min="0" step=".01" value={parts[k] ?? ""} onChange={e => setParts({ ...parts, [k]: e.target.value })} />
-      </label>)}<p>Unallocated · {money(total - allocated)}</p></>}
+      {mixed && !cashPart && <div className="mixed-summary">{payments.map(p =>
+        <div key={p.method} className="pair"><span>{p.method.toUpperCase()}</span><strong>{format(p.amount)}</strong></div>)}</div>}
       {cashPart && <CashInput value={cash} set={setCash} amount={cashDue} money={money} />}
       {method === "upi" && settings.upi_address && settings.currency === "INR" && mode === "full" && !more.length &&
         <Upi order={order} />}
-      {payments.filter(p => p.method !== "cash").map(p => <div key={p.method} className="external">
-        {p.method === "card" && <>
-          <label>Card type<select {...field("type")} value={refs.type || "debit"}>
-            <option value="debit">Debit</option><option value="credit">Credit</option>
-          </select></label>
-          <label>Terminal reference<input autoComplete="off" required minLength={4} maxLength={32} {...field("terminal")}/></label>
-        </>}
-        <label>{p.method === "upi" ? "UPI transaction" : "Payment"} reference
-          <input required minLength={4} maxLength={64} autoComplete="off" {...field(p.method)} /></label>
-        <small>Manual record only. Verify receipt with the provider. Never enter a card number, PIN or security code.</small>
-      </div>)}
-    </fieldset></div>
+      {!mixed && references}
+    </fieldset>}
+    </div>
     <div className="collect-footer">
-      <button className="primary" disabled={busy || !canSubmit}>
-        {splitActive ? "Confirm " + money(total) : "Confirm payment"}
+      <button className="primary" disabled={editing || busy || !canSubmit}>
+        {split ? "Confirm " + money(total) : "Confirm payment"}
       </button>
     </div>
     {review && <Modal title="Confirm payment" close={() => setReview(null)} busy={false}>

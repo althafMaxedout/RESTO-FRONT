@@ -161,7 +161,7 @@ export function LiveOrders({ data, selected, select, actions }) {
 
 function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const [payment, pay] = useState(false);
-  const [split, setSplit] = useState(false);
+  const [split, setSplit] = useState(null);
   const money = useBillMoney(data.restaurant.currency);
   const { restaurant, permissions } = data;
   const methods = restaurant.payment_methods;
@@ -172,22 +172,22 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const paying = compact && payment && canCollect;
   const blocked = actions.busy || !!actions.pending.length;
   useEffect(() => {
-    if (!canCollect) { pay(false); setSplit(false); }
+    if (!canCollect) { pay(false); setSplit(null); }
   }, [canCollect]);
-  function begin(splitBill) { setSplit(splitBill); pay(true); }
+  function begin(splitBill) { setSplit(splitBill ? "edit" : null); pay(true); }
   const unavailable = !permissions.collect ? "Collection requires manager permission." :
     !payable(order) ? "Serve or cancel every round before collecting payment." : "No payment methods enabled.";
   return <>
     {!paying && <section className="box detail">
       <Details order={order} actions={actions} data={data} openOrders={openOrders}
-        splitActive={split} splitAction={canSplit ? () => begin(true) : null}/>
+        splitActive={split === "edit"} splitAction={canSplit ? () => begin(true) : null}/>
       {compact && (canCollect ?
         <button className="primary collect-now" disabled={blocked} onClick={() => begin(false)}>
           Collect {money(order.outstanding)}</button> :
         <div className="waiting">{unavailable}</div>)}
     </section>}
     {paying && <div className="payment-view">
-      <button aria-label="Back to order" onClick={() => { pay(false); setSplit(false); }}><ChevronLeft/>Payment</button>
+      <button aria-label="Back to order" onClick={() => { pay(false); setSplit(null); }}><ChevronLeft/>Payment</button>
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
     {(!compact || paying) && <section className="box checkout" aria-label="Payment">
@@ -198,7 +198,7 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
       </div> :
         <CollectionForm key={[order.id,order.outstanding,order.rounds.at(-1).id,...methods,
           restaurant.partial_payments,restaurant.split_payments].join("-")}
-          order={order} others={others} splitActive={split} closeSplit={() => setSplit(false)}
+          order={order} others={others} split={split} setSplit={setSplit}
           settings={restaurant} busy={blocked} record={actions.collect}/>}
     </section>}
   </>;

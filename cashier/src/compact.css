@@ -93,18 +93,35 @@
   .payment-view small { margin-top:2px; font-weight:510; font-size:var(--small); }
   .workspace-pos .checkout { flex:1; }
 }
+@media(max-height:605px) {
+  .pos-header { margin-block:7px 10px; padding-block:4px; }
+  .register .pos-content { padding-bottom:9px; }
+  .register .detail { padding-block:10px; }
+  .bill-title { margin-bottom:10px; }
+  .grand-total { min-height:40px; }
+  .register .bill-actions button { min-height:40px; }
+}
 @media(max-width:949px) and (max-height:600px) and (orientation:landscape) {
-  .register .pos-content.fixed { overflow:auto; }
-  .workspace-pos { height:auto; min-height:100%; }
-  .detail .order-card,.detail .bill-lines,.workspace-pos :is(.checkout,.checkout-body,.collection) { flex:none; overflow:visible; }
-  .register .order-picker { min-height:40px; }
-  .register .pos-header { min-height:50px; }
+  .register { --tabbar:47px; }
+  .register .rail button { flex-direction:row; gap:7px; min-height:36px; }
+  .desk .pos-header { min-height:38px; margin:0; padding-block:0; }
+  .brand { font-size:18px; }
+  .register .detail { padding:0; display:grid; grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto minmax(0,1fr) auto; gap:6px; }
+  .register .order-picker { min-height:35px; font-size:16px; padding:5px 12px; }
+  .detail .bill-title { min-height:35px; margin:0; padding:0; }
+  .detail .location small { font-size:13px; }
+  .detail .order-card { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) 37%; padding:8px; gap:10px; }
+  .detail .bill-foot { align-self:center; }
+  .detail .bill-actions { gap:5px; }
+  .detail .bill-actions button { font-size:13px; }
+  .detail .bill-actions svg { display:none; }
+  .register .detail :is(.collect-now,.waiting) { grid-column:1/-1; min-height:36px; margin:0; padding:4px; font-size:16px; }
+  .payment-view { display:flex; align-items:center; padding:0 10px; gap:10px; }
+  .payment-view h2 { margin-left:auto; font-size:17px; }
+  .register .payment-view button { min-height:42px; font-size:19px; }
+  .desk:has(.payment-view) .pos-content.fixed { padding-bottom:6px; }
 }
-@media(min-width:950px) and (max-height:605px) {
-  .register .pos-content.fixed { overflow:auto; }
-  .workspace-pos { min-height:535px; }
-}
-
 @media(max-width:500px) and (max-height:670px) and (orientation:portrait) {
   .register { --tabbar:60px; --pad:10px; }
   .desk .pos-header { min-height:48px; }
@@ -120,13 +137,4 @@
   .payment-view h2 { font-size:17px; }
   .payment-view small { font-size:13px; }
   .desk:has(.payment-view) .pos-content.fixed { padding-bottom:8px; }
-  .workspace-pos .checkout { --pay-gap:7px; }
-  .checkout .due { font-size:15px; }
-  .checkout .due strong { font-size:33px; margin-top:1px; }
-  .checkout .checkout-body { padding:10px 11px 3px; }
-  .register .checkout .methods button,.checkout .received-field input:not([type=checkbox]),.checkout .change { min-height:37px; }
-  .checkout .keys { grid-template-rows:repeat(4,minmax(36px,1fr)); max-height:none; gap:5px; }
-  .checkout .keypad { gap:8px; }
-  .checkout .collect-footer { padding:6px 10px 10px; }
-  .register .checkout .collect-footer button.primary { min-height:44px; }
 }
