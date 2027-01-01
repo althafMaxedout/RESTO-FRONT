@@ -21,10 +21,11 @@ const links = [
   { label: "History", text: "History", Icon: Clock3 },
 ];
 
-const narrow = window.matchMedia("(max-width: 949px)");
+// Receipt paper can match the mobile media query during printing. Keep the
+// payment form mounted by tracking the cashier window instead of paper width.
 function subscribeLayout(listener) {
-  narrow.addEventListener("change", listener);
-  return () => narrow.removeEventListener("change", listener);
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
 }
 
 function subscribeFullscreen(listener) {
@@ -33,7 +34,7 @@ function subscribeFullscreen(listener) {
 }
 
 function Register({ user, signOut }) {
-  const compact = useSyncExternalStore(subscribeLayout, () => narrow.matches);
+  const compact = useSyncExternalStore(subscribeLayout, () => window.innerWidth <= 949);
   const fullscreen = useSyncExternalStore(subscribeFullscreen, () => Boolean(document.fullscreenElement));
   const [requested, setPage] = useState("Billing");
   const [queueKey, resetQueue] = useState(0);

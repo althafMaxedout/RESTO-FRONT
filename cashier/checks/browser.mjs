@@ -372,12 +372,14 @@ try {
     assert(bounds.y + bounds.height <= height + 1, "Collect button outside viewport");
     if (process.env.POS_CAPTURE && (width === 1366 || width===390)) await page.screenshot({path:join(process.env.POS_CAPTURE,"pos-"+width+".png")});
     if (width >= 1024) assert.equal(await page.locator(".checkout-body").evaluate(el=>el.scrollTop),0);
+    const cashBeforePrint = await received.inputValue();
     if(mobile) await btn("Back to order").click();
     await btn("Print bill").click();
     await page.locator(".paper").waitFor();
     assert((await page.pdf({width:"80mm",height:"220mm"})).length>5000);
     await btn("Close").click();
     if(mobile) await page.locator(".collect-now").click();
+    else assert.equal(await received.inputValue(),cashBeforePrint,"Printing cleared the cash entry");
     await btn("UPI").click();
     await page.getByLabel("UPI transaction reference").waitFor();
     await btn("Card").click();
