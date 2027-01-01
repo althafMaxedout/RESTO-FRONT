@@ -33,6 +33,33 @@ function subscribeFullscreen(listener) {
   return () => document.removeEventListener("fullscreenchange", listener);
 }
 
+function RegisterBrand({ name = undefined }) {
+  return <div className="brand" title={name}><CounterIcon aria-hidden="true"/><strong>Counter</strong></div>;
+}
+
+function EmptyBilling({ label }) {
+  return <div className="workspace-pos empty-billing" role="status" aria-label={label}>
+    <div className="box" aria-hidden="true"/>
+    <div className="box" aria-hidden="true"/>
+    <div className="box" aria-hidden="true"/>
+  </div>;
+}
+
+function RegisterLoading({ label }) {
+  return <div className="register">
+    <div className="desk">
+      <header className="pos-header">
+        <RegisterBrand/>
+        <div className="rail" aria-hidden="true"/>
+        <div className="tools"><span className="header-action-placeholder" aria-hidden="true"/></div>
+      </header>
+      <main className="pos-content fixed">
+        <EmptyBilling label={label}/>
+      </main>
+    </div>
+  </div>;
+}
+
 function Register({ user, signOut }) {
   const compact = useSyncExternalStore(subscribeLayout, () => window.innerWidth <= 949);
   const fullscreen = useSyncExternalStore(subscribeFullscreen, () => Boolean(document.fullscreenElement));
@@ -90,7 +117,9 @@ function Register({ user, signOut }) {
     return () => window.removeEventListener("keydown",keyboard);
   });
 
-  const connection = sync.error ? "Disconnected" : data ? "Online" : "Connecting";
+  if (!data && !sync.error) return <RegisterLoading label="Loading register"/>;
+
+  const connection = sync.error ? "Disconnected" : "Online";
   const refreshButton = <button aria-label="Refresh" title={"Refresh · " + connection}
     onClick={() => { sync.refresh(); showAccount(false); }}>
     <RefreshCw size={18}/>Refresh{compact && " · " + connection}
@@ -113,7 +142,7 @@ function Register({ user, signOut }) {
   return <div className="register">
     <div className="desk">
       <header className="pos-header">
-        <div className="brand" title={shop.name}><CounterIcon aria-hidden="true"/><strong>Counter</strong></div>
+        <RegisterBrand name={shop.name}/>
         <nav className="rail" aria-label="Cashier">
           {visible.map(({label,text,Icon}) => <button key={label} aria-label={label} title={label}
             aria-current={page === label ? "page" : undefined} onClick={() => go(label)}>
@@ -140,8 +169,8 @@ function Register({ user, signOut }) {
           if (confirm("Check again and prevent this request from posting if it has not arrived? Recorded payments remain intact.")) actions.reconcile(id,true);
         }}>Stop if missing</button>
       </div>)}
-      <main className={onRegister ? "pos-content fixed" : "pos-content"} key={page}>
-        {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
+      <main className={onRegister || !data ? "pos-content fixed" : "pos-content"} key={page}>
+        {!data ? <EmptyBilling label="Waiting for connection"/> :
           onRegister ? <LiveOrders key={queueKey} compact={compact} data={data} selected={selected} select={select} actions={actions}/> :
           page === "Add products" ? <Products actions={actions} shop={shop} recentCatalog={recentCatalog}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
@@ -208,7 +237,7 @@ export default function App() {
   }, []);
 
   return <StaffGate loginAction={<ThemeToggle/>} client={client} className="cashier" role="cashier" paths={paths} initials="CA" title="Cashier"
-    sessionFallback={<div className="register" role="status" aria-label="Checking your session"/>}
+    sessionFallback={<RegisterLoading label="Checking your session"/>}
     hint="Use the cashier account set up by your restaurant admin." allowEmail>
     {(user, signOut) => <CurrencyProvider currency={user.restaurant.currency}>
       <Register user={user} signOut={signOut}/>

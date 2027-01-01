@@ -96,19 +96,41 @@ try {
     };
     await page.locator(".detail .bill-lines").waitFor();
     if (width === 1366 || width === 390) {
+      await page.evaluate(() => document.fonts.ready);
+      const layout = () => page.locator(".pos-header,.workspace-pos > .box:visible")
+        .evaluateAll(elements => elements.map(element => {
+          const {x, y, width, height} = element.getBoundingClientRect();
+          return {x, y, width, height};
+        }));
+      const billingLayout = await layout();
+      assert.equal(billingLayout.length,mobile ? 2 : 4);
+
       const profileResponse = Promise.withResolvers();
+      const registerResponse = Promise.withResolvers();
       await page.route("**/api/me/", async route => {
         await profileResponse.promise;
+        return route.fallback();
+      });
+      await page.route("**/api/register/", async route => {
+        await registerResponse.promise;
         return route.fallback();
       });
       await page.reload();
       await page.getByRole("status",{name:"Checking your session"}).waitFor();
       assert.equal(await page.locator(".staff-login").count(),0);
-      assert.equal(await page.locator(".workspace-pos").count(),0);
+      assert.equal(await page.locator(".empty-billing .box:visible").count(),mobile ? 1 : 3);
+      assert.deepEqual(await layout(),billingLayout);
       profileResponse.resolve();
+      await page.getByRole("status",{name:"Loading register"}).waitFor();
+      assert.deepEqual(await layout(),billingLayout);
+      assert.equal(await page.getByText("Loading register…",{exact:true}).count(),0);
+
+      registerResponse.resolve();
       await page.locator(".detail .bill-lines").waitFor();
+      assert.deepEqual(await layout(),billingLayout);
       await page.unroute("**/api/me/");
-      assert.equal(await page.locator(".staff-login").count(),0);
+      await page.unroute("**/api/register/");
+      assert.equal(await page.locator(".staff-login,.empty-billing").count(),0);
     }
     assert.equal(await page.locator(".operator img,.operator b").count(),0);
     if (width === 1366 || width === 390) {

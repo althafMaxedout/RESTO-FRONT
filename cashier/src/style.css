@@ -75,6 +75,7 @@
   overflow-wrap:anywhere;
 }
 .pos-header {
+  --header-action-height:clamp(37px,5.2vh,63px);
   display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center; flex:none; border-radius:100px;
   margin:clamp(12px,2vh,24px) var(--gutter) clamp(16px,3.4vh,40px);
@@ -87,8 +88,9 @@
 .rail { gap:.65vw; }
 .register .pos-header button {
   border:0; background:transparent; font-size:var(--copy); font-weight:490;
-  padding:0 1vw; min-height:clamp(37px,5.2vh,63px); border-radius:100px;
+  padding:0 1vw; min-height:var(--header-action-height); border-radius:100px;
 }
+.header-action-placeholder { min-height:var(--header-action-height); }
 .register .pos-header button:hover:enabled:not([aria-current="page"]) { background:var(--subtle); }
 .register .rail button { min-width:9.1vw; white-space:nowrap; }
 /* Reserve the exit label's width so toggling full screen keeps the other tabs in place. */
