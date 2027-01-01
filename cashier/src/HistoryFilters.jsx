@@ -4,7 +4,7 @@ import {
   ChevronsLeft, ChevronsRight, RotateCcw, SlidersHorizontal, X,
 } from "lucide-react";
 
-const statuses = [["paid","Paid"],["partial","Part paid"],["cancelled","Cancelled"]];
+import { historyStatuses } from "./history-cache.js";
 const formatDay = new Intl.DateTimeFormat("en-GB", { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" });
 const formatMonth = new Intl.DateTimeFormat("en-GB", { month:"long", year:"numeric", timeZone:"UTC" });
 const iso = date => date.toISOString().slice(0,10);
@@ -156,7 +156,7 @@ export default function HistoryFilters({ query, methods, zone, apply, reset, clo
           value={fields.table || ""} onChange={e => update("table")(e.target.value)}/></label>
         <label>Seat<input name="seat" min="1" type="number" inputMode="numeric" placeholder="Any"
           value={fields.seat || ""} onChange={e => update("seat")(e.target.value)}/></label>
-        <Choice label="Status" options={statuses} value={fields.status || "paid"} change={update("status")}/>
+        <Choice label="Status" options={historyStatuses} value={fields.status || "all"} change={update("status")}/>
         <Choice label="Method" options={choices} value={fields.method || ""} change={update("method")}/>
         <DateField label="From" value={fields.start} today={today} change={update("start")}/>
         <DateField label="To" value={fields.end} today={today} change={update("end")}/>

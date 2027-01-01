@@ -7,6 +7,7 @@ const cashierPermissions = [
   ["can_add_products", "Add and edit menu products", false],
   ["can_add_items", "Add existing menu items to open customer bills", false],
   ["can_collect", "Record payments", true],
+  ["can_refund", "Record full bill refunds", false],
   ["can_cancel", "Cancel rounds", true],
   ["can_transfer", "Transfer an open bill to another seat (requires Tables & seats)", false],
   ["can_reprint", "Reprint receipts", true],

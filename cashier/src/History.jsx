@@ -9,7 +9,8 @@ import { client, amountLabel, dateTime } from "./register.js";
 import { PaymentTrail } from "./Workspace.jsx";
 import { tableSeat, useBillMoney } from "./BillUI.jsx";
 import { minor } from "./money.js";
-import { firstHistoryPage, historyPath } from "./history-cache.js";
+import { firstHistoryPage, historyPath, historyStatuses } from "./history-cache.js";
+import { RefundInfo, RefundForm } from "./Refund.jsx";
 
 /** @type {Array<[import("lucide-react").LucideIcon, string, string]>} */
 const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card","Card"]];
@@ -37,14 +38,14 @@ function HistorySearch({ request, zone, load, number, setNumber, empty }) {
   const input = useRef(null);
   const filters = new URLSearchParams(query);
   const bill = filters.get("bill");
+  const status = filters.get("status") || "all";
   filters.delete("bill");
-  if (filters.get("status") === "paid") filters.delete("status");
+  if (status === "all") filters.delete("status");
   const summary = [
     bill && "Bill #" + bill,
     filters.has("table") && "Table " + filters.get("table"),
     filters.has("seat") && "Seat " + filters.get("seat"),
-    filters.get("status") === "cancelled" && "Cancelled",
-    filters.get("status") === "partial" && "Part paid",
+    status !== "all" && historyStatuses.find(([key]) => key === status)?.[1],
     methods.find(([,value]) => value === filters.get("method"))?.[2],
     filters.has("start") && "From " + filters.get("start"),
     filters.has("end") && "To " + filters.get("end"),
@@ -79,7 +80,7 @@ function HistorySearch({ request, zone, load, number, setNumber, empty }) {
     </form>
     <div className="history-summary">
       <small role={empty ? "status" : undefined}>
-        {empty ? "No matching bills" : summary || "Paid bills · All methods · All dates"}
+        {empty ? "No matching bills" : summary || "All statuses · All methods · All dates"}
       </small>
       {summary && <button type="button" onClick={reset}>Clear search</button>}
     </div>
@@ -96,29 +97,31 @@ const billStatuses = {
   paid: ["Paid", "green", CircleCheck],
   cancelled: ["Cancelled", "history-cancelled", CircleX],
   partial: ["Part paid", "amber", Clock3],
+  refunded: ["Refunded", "history-cancelled", CircleCheck],
 };
 
 function BillStatus({ order }) {
-  const status = isPartPaid(order) ? "partial" : order.status;
+  const status = order.refund ? "refunded" : isPartPaid(order) ? "partial" : order.status;
   const [label, tone, Mark] = billStatuses[status] ?? [amountLabel(order), "", Clock3];
   return <span className={"tag history-status " + tone}><Mark aria-hidden="true"/>{label}</span>;
 }
 
-function BillRow({ order, zone, money }) {
+function BillRow({ order, zone, currency }) {
+  const money = useBillMoney(order.refund?.currency || currency);
   const partial = isPartPaid(order);
   const payments = order.payments ?? [];
   const paymentMethods = methods
     .filter(([,key]) => payments.some(payment => payment.method === key) || order.payment_method === key)
     .map(([, , label]) => label);
   const lastPayment = payments.reduce((latest, payment) => payment.at > latest ? payment.at : latest, "");
-  const date = order.closed_at || lastPayment || order.opened_at;
+  const date = order.refund?.at || order.closed_at || lastPayment || order.opened_at;
   return <>
     <span className="history-bill-id">Bill #{order.id}</span>
     <span className="history-location">{tableSeat(order)}</span>
     <time className="history-when" dateTime={date}>{dateTime(date,zone)}</time>
     <span className="history-method">{paymentMethods.join(" + ") || "—"}</span>
     <BillStatus order={order}/>
-    <strong>{money(partial ? order.collected : order.status === "cancelled" ? 0 : order.paid_amount ?? order.total)}</strong>
+    <strong>{money(order.refund?.amount ?? (partial ? order.collected : order.status === "cancelled" ? 0 : order.paid_amount ?? order.total))}</strong>
   </>;
 }
 
@@ -133,7 +136,10 @@ function EmptyBillRows() {
   </div>);
 }
 
-function ReceiptDetails({ bill, data, actions, money, beforePrint }) {
+function ReceiptDetails({ bill, data, actions, beforePrint, onRefund }) {
+  const [recording, showRefund] = useState(false);
+  const money = useBillMoney(bill.refund?.currency || bill.refund_quote?.currency || data.restaurant.currency);
+  const canRefund = data.permissions.refund && bill.refund_quote && !bill.refund;
   const canPrint = bill.status !== "cancelled" &&
     (data.permissions.reprint || !bill.events.some(event => event.action === "receipt"));
   const partial = isPartPaid(bill);
@@ -158,19 +164,25 @@ function ReceiptDetails({ bill, data, actions, money, beforePrint }) {
       </ul>
       <div className="pair history-receipt-total"><strong>Total</strong><strong>{money(bill.total)}</strong></div>
       {partial && <div className="pair"><span>Remaining balance</span><strong>{money(bill.outstanding)}</strong></div>}
+      {bill.rounds.filter(batch => batch.status === "cancelled" && batch.reason).map(batch =>
+        <p key={batch.id}><strong>Cancellation reason</strong> {batch.reason}</p>)}
       {bill.payments.length > 0 && <section aria-label="Payment details">
         <h4>Payment details</h4>
         <PaymentTrail payments={bill.payments} zone={data.restaurant.time_zone}/>
       </section>}
+      {bill.refund && <RefundInfo refund={bill.refund} zone={data.restaurant.time_zone}/>}
+      {canRefund && recording && <RefundForm bill={bill} actions={actions} cancel={() => showRefund(false)}
+        onRefund={updated => { showRefund(false); onRefund(updated); }}/>}
     </div>
-    {canPrint && <button type="button" className="primary history-reprint" disabled={actions.busy} onClick={() => {
+    {canRefund && !recording && <button type="button" className="danger history-refund-button" disabled={actions.busy}
+      onClick={() => showRefund(true)}>Refund bill</button>}
+    {canPrint && !recording && <button type="button" className="primary history-reprint" disabled={actions.busy} onClick={() => {
       beforePrint(); actions.print(bill.id);
     }}><Printer/>Reprint receipt</button>}
   </>;
 }
 
 function Ledger({ data, actions, recentHistory, compact }) {
-  const money = useBillMoney(data.restaurant.currency);
   const [request, load] = useState(firstHistoryPage);
   const [result, setResult] = useState(null);
   const [number, setNumber] = useState("");
@@ -217,8 +229,8 @@ function Ledger({ data, actions, recentHistory, compact }) {
   const empty = rows?.results.length === 0;
   const selection = detail?.id === billId ? detail : null;
   const receipt = selection?.bill ?
-    <ReceiptDetails bill={selection.bill} data={data} actions={actions} money={money}
-      beforePrint={compact ? closeBill : () => {}}/> :
+    <ReceiptDetails key={selection.bill.id} bill={selection.bill} data={data} actions={actions}
+      beforePrint={compact ? closeBill : () => {}} onRefund={bill => setDetail({ id: bill.id, bill })}/> :
     <p className="empty-pos" role={selection?.error ? "alert" : "status"}>
       {selection?.error?.message || (billId == null ? "Select a bill to see its details." : "Loading bill details…")}
     </p>;
@@ -241,7 +253,7 @@ function Ledger({ data, actions, recentHistory, compact }) {
         {rows?.results.map(row => <button key={row.id} className="history-row"
           aria-haspopup={compact ? "dialog" : undefined} aria-pressed={!compact ? billId === row.id : undefined}
           onClick={() => selectBill(row.id)}>
-          <BillRow order={row} zone={data.restaurant.time_zone} money={money}/>
+          <BillRow order={row} zone={data.restaurant.time_zone} currency={data.restaurant.currency}/>
         </button>)}
         {(!rows || empty) && <EmptyBillRows/>}
         {(rows?.previous || rows?.next) && <footer className="history-pages">

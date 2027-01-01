@@ -265,3 +265,18 @@
   .history-panel { grid-template-rows:auto auto minmax(0,1fr); }
   .history-panel:has(> .alert) { grid-template-rows:auto auto auto minmax(0,1fr); }
 }
+
+.history-receipt .history-refund-button,.history-mobile-receipt .history-refund-button {
+  flex:none; min-height:42px; border-radius:var(--corner);
+}
+.refund-summary {
+  display:grid; gap:7px; padding:10px; margin-block:10px;
+  border:1px solid var(--border); border-radius:var(--corner);
+}
+.refund-amounts { display:grid; gap:4px; }
+.refund-amounts > :last-child { padding-top:5px; border-top:1px solid var(--border); }
+.refund-form :is(input:not([type=checkbox]),textarea) {
+  border-color:var(--border); background:var(--tile); border-radius:10px;
+}
+.refund-error { color:var(--cancel-ink); }
+.refund-form button { flex:1 0 auto; }

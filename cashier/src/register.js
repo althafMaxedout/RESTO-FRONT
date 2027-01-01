@@ -118,7 +118,7 @@ export function useActions(user, sync) {
     running.current = true;
     working(true);
     announce(null);
-    try { await task(); }
+    try { return await task(); }
     catch (e) { announce({ error: true, message: e.message }); }
     finally {
       running.current = false;
@@ -148,6 +148,17 @@ export function useActions(user, sync) {
       await recordOnce(client.request, localStorage, prefix, id, data);
     } finally { setPending(readIds()); }
   });
+  const refund = (id, payload) => act(async () => {
+    try {
+      const bill = await client.request("orders/" + id + "/refund/", {
+        method: "POST", payload, signal: AbortSignal.timeout(15000),
+      });
+      freeze(sync.snapshot.version);
+      return { bill };
+    } catch (error) {
+      return { error: error.message };
+    }
+  });
   const reconcile = (id, stop) => act(async () => {
     const result = await client.request("collections/" + id + "/", {
       method: stop ? "POST" : "GET", signal: AbortSignal.timeout(15000),
@@ -160,5 +171,5 @@ export function useActions(user, sync) {
       : { message: "Request stopped. Check the drawer or external provider before recording another payment." });
   });
   const saving = busy || settlingVersion === sync.snapshot?.version;
-  return { busy: saving || Boolean(sync.error), saving, notice, announce, change, itemsAdded, collect, pending, reconcile, print, receipt, preview };
+  return { busy: saving || Boolean(sync.error), saving, notice, announce, change, itemsAdded, collect, refund, pending, reconcile, print, receipt, preview };
 }

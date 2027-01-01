@@ -21,12 +21,13 @@ const orders = tables.map(({ number }) => ({ id:number, table:number, service_ta
     items:[{ id:1, name:"Coffee", quantity:1, unit_price:"125.00", line_total:"125.00", addons:[], settled_quantity:0 }] }] }));
 const cashPayment = {id:101, method:"cash", amount:"75.00", collection:201, operator:user.username, at:now,
   received:"80.00", change:"5.00", tender_amount:"75.00"};
-const paidBill = {...orders[0],id:101,status:"paid",closed_at:now,paid_amount:"125.00",
+const refundQuote = {amount:"125.00",currency:"INR",methods:[{method:"cash",amount:"75.00"},{method:"upi",amount:"50.00"}]};
+const paidBill = {...orders[0],id:101,status:"paid",closed_at:now,paid_amount:"125.00",refund_quote:refundQuote,
   payments:[cashPayment,{id:102,method:"upi",amount:"50.00",collection:202,operator:user.username,at:now,reference:"UPI-9001"}]};
 const partPaidBill = {...orders[1],id:102,payment_status:"partial",collected:"75.00",outstanding:"50.00",payments:[cashPayment]};
 const cancelledBill = {...orders[2],id:103,status:"cancelled",closed_at:now,total:"0.00",outstanding:"0.00",
   rounds:orders[2].rounds.map(round => ({...round,status:"cancelled"}))};
-const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "paid";
+const closedBillsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("history") === "all";
 const errors = [];
 let sends = 0;
 let offline = false;
@@ -49,7 +50,7 @@ await context.route("**/*", async route => {
   const list = results => json({count:results.length,next:null,previous:null,results});
   if (path === "/api/me/") return json({user,restaurant:shop});
   if (path === "/api/register/") return json({restaurant:shop,permissions:{collect:true,cancel:true,reprint:true,transfer:tablesEnabled,
-    view_tables:tablesEnabled,add_products:menuEnabled,add_items:itemsEnabled},
+    view_tables:tablesEnabled,add_products:menuEnabled,add_items:itemsEnabled,refund:true},
     totals:{ cash:"0.00",upi:"0.00",card:"0.00" },after:orderEvents.at(-1)?.id ?? 0});
   if (path === "/api/events/") {
     const after = Number(url.searchParams.get("after"));
@@ -70,10 +71,14 @@ await context.route("**/*", async route => {
   if (path === "/api/orders/101/") return json(paidBill);
   if (path === "/api/orders/102/") return json(partPaidBill);
   if (path === "/api/orders/103/") return json(cancelledBill);
-  if (path === "/api/orders/" && url.searchParams.get("status") === "cancelled")
-    return list(url.searchParams.has("method") ? [] : [cancelledBill]);
-  if (path === "/api/orders/" && url.searchParams.get("status") === "paid") return list([paidBill]);
-  if (path === "/api/orders/" && url.searchParams.get("payment") === "partial") return list([partPaidBill]);
+  if (path === "/api/orders/") {
+    const history = url.searchParams.get("history");
+    if (history === "all") return list([paidBill, cancelledBill, partPaidBill]);
+    if (history === "cancelled") return list(url.searchParams.has("method") ? [] : [cancelledBill]);
+    if (history === "paid") return list([paidBill]);
+    if (history === "partial") return list([partPaidBill]);
+    if (history === "refunded") return list([]);
+  }
   if (path === "/api/orders/") return list(orders);
   if (path === "/api/orders/1/receipt/") return json({bill:orders[0],details:{...shop, zone:shop.time_zone, cashier:user.username}, issued:now});
   if (path === "/api/collections/") {
@@ -458,7 +463,7 @@ try {
       const fields = page.locator("#history-filters");
       await fields.locator('[name=table]').fill("2");
       await fields.locator('[name=seat]').fill("1");
-      await btn("Status, Paid").click();
+      await btn("Status, All statuses").click();
       await page.getByRole("option",{name:"Cancelled"}).click();
       await btn("Method, Any").click();
       await page.getByRole("option",{name:"Card"}).click();
@@ -472,24 +477,25 @@ try {
       await fit();
       const applied = page.waitForRequest(request => {
         const {pathname, searchParams} = new URL(request.url());
-        return pathname === "/api/orders/" && searchParams.get("status") === "cancelled";
+        return pathname === "/api/orders/" && searchParams.get("history") === "cancelled";
       });
       await btn("Apply filters").click();
       const { searchParams } = new URL((await applied).url());
       const start = new Date().toLocaleDateString("sv-SE",{timeZone:shop.time_zone});
-      assert.deepEqual(Object.fromEntries(searchParams),{page:"1",status:"cancelled",table:"2",seat:"1",method:"card",start});
+      assert.deepEqual(Object.fromEntries(searchParams),{page:"1",history:"cancelled",table:"2",seat:"1",method:"card",start});
       assert.equal(await fields.isVisible(),false);
       await loaded();
       assert.deepEqual(await controls(),initialControls);
       await btn("Clear search").click();
       await btn("Filters").click();
       assert.equal(await fields.locator('[name=table]').inputValue(),"");
-      await btn("Status, Paid").waitFor();
+      await btn("Status, All statuses").waitFor();
       await btn("Reset").click();
       await loaded();
       assert.deepEqual(await controls(),initialControls);
       const billRows = page.locator("button.history-row");
-      assert.equal(await billRows.count(),1);
+      assert.equal(await billRows.count(),3);
+      await billRows.getByText("Bill #103",{exact:true}).waitFor();
       await billRows.getByText("Cash + UPI",{exact:true}).waitFor();
       await billRows.first().click();
       const billDetails = page.getByRole(mobile ? "dialog" : "region",{name:"Bill details",exact:true});
@@ -511,7 +517,7 @@ try {
       await closeDetails();
 
       await btn("Filters").click();
-      await btn("Status, Paid").click();
+      await btn("Status, All statuses").click();
       await page.getByRole("option",{name:"Part paid"}).click();
       await btn("Apply filters").click();
       await loaded();
@@ -534,6 +540,45 @@ try {
       await loaded();
       await billRows.getByText("Bill #101",{exact:true}).waitFor();
       assert.deepEqual(await controls(),initialControls);
+
+      if (width === 1366) {
+        const refundPath = "**/api/orders/101/refund/";
+        const detailPath = "**/api/orders/101/";
+        const refundedList = url => url.pathname === "/api/orders/" && url.searchParams.get("history") === "refunded";
+        let refunded;
+        await page.route(refundPath, route => {
+          assert.equal(route.request().method(),"POST");
+          assert.deepEqual(route.request().postDataJSON(),{reason:"Guest returned payment",reference:"refund-42",confirmed:true});
+          refunded = {...paidBill,refund_quote:null,refund:{
+            ...refundQuote,id:17,operator:user.username,at:now,reason:"Guest returned payment",reference:"REFUND-42",
+          }};
+          return route.fulfill({json:refunded});
+        });
+        await page.route(detailPath, route => refunded ? route.fulfill({json:refunded}) : route.fallback());
+        await page.route(refundedList, route =>
+          route.fulfill({json:{count:1,results:[refunded],next:null,previous:null}}));
+        await billRows.filter({hasText:"Bill #101"}).click();
+        await billDetails.getByRole("button",{name:"Refund bill",exact:true}).click();
+        const refundForm = billDetails.getByRole("form",{name:"Record refund"});
+        await refundForm.getByLabel("Refund reason").fill("Guest returned payment");
+        await refundForm.getByLabel("Refund reference (optional)",{exact:true}).fill("refund-42");
+        const confirmRefund = refundForm.getByRole("button",{name:"Record refund"});
+        assert(await confirmRefund.isDisabled());
+        await refundForm.getByRole("checkbox",{name:"I have returned the full amount"}).check();
+        await confirmRefund.click();
+        await billDetails.getByRole("region",{name:"Refund details"}).getByText("REFUND-42",{exact:false}).waitFor();
+        await closeDetails();
+        await btn("Filters").click();
+        await btn("Status, All statuses").click();
+        await page.getByRole("option",{name:"Refunded"}).click();
+        await btn("Apply filters").click();
+        await billRows.getByText("Refunded",{exact:true}).waitFor();
+        await btn("Clear search").click();
+        await loaded();
+        await page.unroute(refundPath);
+        await page.unroute(detailPath);
+        await page.unroute(refundedList);
+      }
 
       // Keep the History toolbar and totals fixed while a longer bill list scrolls.
       const scrollBills = Array.from({length:12}, (_,index) => ({...paidBill,id:200-index}));

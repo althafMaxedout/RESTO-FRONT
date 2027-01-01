@@ -2,11 +2,13 @@ import { Modal } from "../../shared/StaffGate.jsx";
 import { dateTime } from "./register.js";
 import { useMoney } from "../../shared/Currency.jsx";
 import { Printer } from "lucide-react";
+import { useBillMoney } from "./BillUI.jsx";
 
 export default function Receipt({ receipt, width, close }) {
   const money = useMoney();
   const { bill, details, issued, reprint } = receipt;
   const final = bill.status === "paid";
+  const refundMoney = useBillMoney(bill.refund?.currency);
   return <Modal title="Print preview" close={close} busy={false}>
     <style>{"@media print { @page { margin: 0; } .paper { width: " + width + "mm; } }"}</style>
     <article className="paper" style={{ maxWidth: width + "mm" }}>
@@ -35,6 +37,12 @@ export default function Receipt({ receipt, width, close }) {
       </div>)}
       <div className="pair"><span>Paid</span><span>{money(bill.collected)}</span></div>
       {!final && <div className="pair"><b>Outstanding</b><b>{money(bill.outstanding)}</b></div>}
+      {bill.refund && <>
+        <hr/>
+        <div className="pair"><b>Refunded</b><b>{refundMoney(bill.refund.amount)}</b></div>
+        <p>Refund #{bill.refund.id} · {dateTime(bill.refund.at,details.zone)}</p>
+        {bill.refund.reference && <p>Refund reference {bill.refund.reference}</p>}
+      </>}
       {details.footer && <footer>{details.footer}</footer>}
     </article>
     <button className="primary" onClick={() => window.print()}><Printer size={16}/>Print / Save PDF · {width} mm</button>

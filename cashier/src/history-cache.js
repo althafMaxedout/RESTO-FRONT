@@ -1,14 +1,17 @@
 import { client } from "./register.js";
 
-export const firstHistoryPage = { query: "status=paid", page: 1 };
+export const firstHistoryPage = { query: "", page: 1 };
+
+export const historyStatuses = [
+  ["all", "All statuses"], ["paid", "Paid"], ["partial", "Part paid"],
+  ["cancelled", "Cancelled"], ["refunded", "Refunded"],
+];
 
 export function historyPath({ page, query }) {
   const params = new URLSearchParams(query);
   params.set("page", String(page));
-  if (params.get("status") === "partial") {
-    params.set("status", "open");
-    params.set("payment", "partial");
-  }
+  params.set("history", params.get("status") || "all");
+  params.delete("status");
   params.sort();
   return "orders/?" + params;
 }
