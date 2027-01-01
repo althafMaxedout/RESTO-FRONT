@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3 } from "lucide-react";
-import { AmountDue, tableSeat, useBillMoney } from "./BillUI.jsx";
+import { tableSeat, useBillMoney } from "./BillUI.jsx";
 import { OrderQueue } from "./OrderQueue.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
 import { useMoney } from "../../shared/Currency.jsx";
@@ -154,21 +154,8 @@ export function LiveOrders({ data, selected, select, actions, compact }) {
   return <div className="workspace-pos">
     {(!compact || sheet) && <OrderQueue orders={orders} current={current}
       restaurant={data.restaurant} choose={choose} close={compact ? () => showSheet(false) : null}/>}
-    {current ? <ActiveOrder key={id} order={current} data={data} actions={actions} compact={compact}
-      openOrders={() => showSheet(true)}/> :
-      <>
-        <section className="box empty-pos no-bill" role="status"><Clock3 size={30}/>
-          <strong>No open orders</strong>New orders will appear here automatically.
-        </section>
-        {!compact && <section className="box checkout" aria-label="Payment">
-          <div className="collection">
-            <div className="checkout-body">
-              <h2>Payment</h2>
-              <small>No bill to collect.</small>
-            </div>
-          </div>
-        </section>}
-      </>}
+    <ActiveOrder key={id} order={current} data={data} actions={actions} compact={compact}
+      openOrders={() => showSheet(true)}/>
   </div>;
 }
 
@@ -178,8 +165,8 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const { restaurant, permissions } = data;
   const methods = restaurant.payment_methods;
   const collectionEnabled = permissions.collect && methods.length > 0;
-  const canCollect = collectionEnabled && payable(order);
-  const others = collectionEnabled ? data.orders.filter(o => o.id !== order.id && payable(o)) : [];
+  const canCollect = collectionEnabled && Boolean(order && payable(order));
+  const others = order && collectionEnabled ? data.orders.filter(o => o.id !== order.id && payable(o)) : [];
   const supportsSplit = collectionEnabled && (restaurant.partial_payments ||
     (restaurant.split_payments && (others.length > 0 || methods.length > 1)));
   const paying = compact && payment && canCollect;
@@ -191,7 +178,10 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
     !methods.length ? "No payment methods enabled." :
     !canCollect ? "Serve or cancel every round before collecting payment." : "";
   return <>
-    {!paying && <section className="box detail" aria-busy={actions.saving}>
+    {!order && <section className="box empty-pos no-bill" role="status"><Clock3 size={30}/>
+      <strong>No open orders</strong>New orders will appear here automatically.
+    </section>}
+    {order && !paying && <section className="box detail" aria-busy={actions.saving}>
       <Details order={order} actions={actions} data={data} openOrders={openOrders}
         paymentMessage={compact ? null : unavailable}/>
       {compact && (canCollect ?
@@ -204,14 +194,10 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
     {(!compact || paying) && <section className="box checkout" aria-label="Payment">
-      {collectionEnabled ?
-        <CollectionForm key={[order.id,order.outstanding,order.rounds.at(-1)?.id,...methods,
-          restaurant.partial_payments,restaurant.split_payments].join("-")}
-          order={order} others={others} supportsSplit={supportsSplit}
-          settings={restaurant} busy={blocked} record={actions.collect}/> :
-        <div className="collection">
-          <div className="checkout-body"><AmountDue amount={money(order.outstanding)} supportsSplit={false}/></div>
-        </div>}
+      <CollectionForm key={[order?.outstanding,order?.rounds.at(-1)?.id,...methods,
+        restaurant.partial_payments,restaurant.split_payments].join("-")}
+        order={order} others={others} supportsSplit={supportsSplit}
+        settings={restaurant} busy={blocked} record={actions.collect}/>
     </section>}
   </>;
 }

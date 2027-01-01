@@ -459,6 +459,7 @@ try {
       await page.getByText(/Data may be stale/).waitFor({state:"detached"});
       assert.equal(sends,1);
 
+      await btn("Dismiss").click();
       // Keep notifications for open bills and clear them as each bill is paid.
       let openOrders = [orders[0],orders[1]];
       orderEvents = openOrders.map((order,index) => ({
@@ -479,8 +480,8 @@ try {
       await notifications.getByText("2",{exact:true}).waitFor();
       await workspace.getByRole("button",{name:/Table 01.*#1/}).click();
       const columns = () => workspace.locator(":scope > .box").evaluateAll(elements => elements.map(element => {
-        const {left, width} = element.getBoundingClientRect();
-        return {left, width};
+        const {left, top, width, height} = element.getBoundingClientRect();
+        return {left, top, width, height};
       }));
       const before = await columns();
       assert.equal(before.length, 3);
@@ -500,11 +501,17 @@ try {
       await payCurrentBill();
       await workspace.getByText("No open orders",{exact:true}).waitFor();
       assert.equal(await notifications.locator(".notification-count").count(),0);
-      await workspace.getByRole("region",{name:"Payment"}).getByText("No bill to collect.").waitFor();
+      const emptyPayment = workspace.getByRole("region",{name:"Payment"});
+      const zero = new Intl.NumberFormat(undefined,{style:"currency",currency:shop.currency,maximumFractionDigits:0}).format(0);
+      assert.equal(await emptyPayment.locator(".due strong").innerText(),zero);
+      assert.equal(await received.inputValue(),"");
+      assert(await received.isDisabled());
+      assert(await emptyPayment.getByRole("button",{name:"1",exact:true}).isDisabled());
+      assert(await pay.isDisabled());
       assert.deepEqual(await columns(),before);
       assert.equal(await workspace.locator(".ticket").count(),0);
-      assert.equal(await workspace.getByRole("button",{name:"Confirm payment"}).count(),0);
-      await btn("Print receipt").waitFor();
+      assert.equal(await page.locator(".desk > .message").count(),0);
+      await paymentFits();
 
       openOrders = [{...orders[1],id:4}];
       await refresh();

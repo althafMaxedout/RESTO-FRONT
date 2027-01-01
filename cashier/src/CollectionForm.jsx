@@ -82,25 +82,28 @@ export default function CollectionForm({ order, others, settings, busy, record, 
   const [refs, setRefs] = useState({ type: "debit", terminal: "" });
   const [review, setReview] = useState(null);
   const field = key => ({ value: refs[key] || "", onChange: e => setRefs({ ...refs, [key]: e.target.value }) });
-  const due = minor(order.outstanding);
-  const lines = order.rounds.filter(r => r.status === "served").flatMap(r => r.items);
+  const due = minor(order?.outstanding ?? "0");
+  const lines = (order?.rounds ?? []).filter(r => r.status === "served").flatMap(r => r.items);
   const selectedLines = lines.filter(i => items[i.id]);
-  const group = others.filter(o => o.service_table === order.service_table);
+  const group = others.filter(o => o.service_table === order?.service_table);
   const more = others.filter(o => selected.includes(o.id));
   const share = mode === "equal" ? shareFor(due, Number(people)) : mode === "amount" ? minor(portion) :
     mode === "item" ? selectedLines.reduce((n, i) => n + minor(i.unit_price) * items[i.id], 0) : due;
   const total = share + (mode === "full" ? more.reduce((n, o) => n + minor(o.outstanding), 0) : 0);
   const payments = method === "mixed" ? Object.entries(parts).filter(([key, value]) => methods.includes(key) && minor(value) > 0)
-    .map(([method, amount]) => ({ method, amount })) : [{ method, amount: decimal(total) }];
+    .map(([method, amount]) => ({ method, amount })) :
+    method ? [{ method, amount: decimal(total) }] : [];
   const allocated = payments.reduce((n, p) => n + minor(p.amount), 0);
   const enabled = k => settings[k] === true;
-  const valid = Number.isSafeInteger(total) && total > 0 && (method === "mixed" ? enabled("split_payments") : enabled(method)) && share <= due && allocated === total && (mode !== "full" || more.length === selected.length);
+  const valid = Boolean(order) && Number.isSafeInteger(total) && total > 0 && (method === "mixed" ? enabled("split_payments") : enabled(method)) && share <= due && allocated === total && (mode !== "full" || more.length === selected.length);
 
   const cashPart = payments.find(p => p.method === "cash");
   const cashDue = cashPart ? minor(cashPart.amount) : 0;
   const canSubmit = valid && (!cashPart || (Number.isSafeInteger(minor(cash)) && minor(cash) >= cashDue));
-  const bills = [{ order_id: order.id, outstanding: order.outstanding, amount: decimal(share), last_round: order.rounds.at(-1)?.id,
-    items: mode === "item" ? selectedLines.map(i => ({ id: i.id, quantity: items[i.id] })) : [] }];
+  const bills = order ? [{
+    order_id: order.id, outstanding: order.outstanding, amount: decimal(share), last_round: order.rounds.at(-1)?.id,
+    items: mode === "item" ? selectedLines.map(i => ({ id: i.id, quantity: items[i.id] })) : [],
+  }] : [];
   if (mode === "full") for (const o of more) bills.push({ order_id: o.id, outstanding: o.outstanding,
     amount: o.outstanding, last_round: o.rounds.at(-1).id, items: [] });
   const payload = { bills, payments: payments.map(p => {
@@ -133,7 +136,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
     if (!busy && canSubmit && !review) setReview(signature);
   }}>
     <div className="checkout-body">
-      {minor(order.collected) > 0 && <div className="pair paid-before">
+      {order && minor(order.collected) > 0 && <div className="pair paid-before">
         <span>Bill {format(order.total)}</span><span>Paid {format(order.collected)}</span></div>}
       <AmountDue amount={money(split === "ready" ? (mixed && cashPart ? cashDue : total) : due)}
         label={split === "ready" ? (mixed && cashPart ? "Cash due" : "Collect now") : "Amount due"}
@@ -197,7 +200,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
       {mixed && !cashPart && <div className="mixed-summary">{payments.map(p =>
         <div key={p.method} className="pair"><span>{p.method.toUpperCase()}</span><strong>{format(p.amount)}</strong></div>)}</div>}
       {cashPart && <CashInput value={cash} set={setCash} amount={cashDue} money={money} />}
-      {method === "upi" && settings.upi_address && settings.currency === "INR" && mode === "full" && !more.length &&
+      {order && method === "upi" && settings.upi_address && settings.currency === "INR" && mode === "full" && !more.length &&
         <Upi order={order} />}
       {!mixed && references}
     </fieldset>}

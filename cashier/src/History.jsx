@@ -13,7 +13,7 @@ import { minor } from "./money.js";
 /** @type {Array<[import("lucide-react").LucideIcon, string, string]>} */
 const methods = [[Banknote,"cash","Cash"],[QrCode,"upi","UPI"],[CreditCard,"card","Card"]];
 
-export function History({ data, actions }) {
+export function History({ data, actions, recentHistory }) {
   const money = useBillMoney(data.restaurant.currency);
   const { totals } = data;
   return <div className="history">
@@ -26,7 +26,7 @@ export function History({ data, actions }) {
         <small><Icon/> {label}</small><strong>{money(totals[key])}</strong>
       </div>)}
     </section>}
-    <Ledger data={data} actions={actions}/>
+    <Ledger data={data} actions={actions} recentHistory={recentHistory}/>
   </div>;
 }
 
@@ -115,22 +115,31 @@ function defaultRequest(payments) {
   return { payments, query:payments ? "" : "status=paid", page:1 };
 }
 
-function Ledger({ data, actions }) {
+function historyPath({ payments, page, query }) {
+  return (payments ? "payments/" : "orders/") + "?page=" + page + "&" + query;
+}
+
+function Ledger({ data, actions, recentHistory }) {
   const money = useBillMoney(data.restaurant.currency);
   const [request, load] = useState(() => defaultRequest(false));
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(() => {
+    const rows = recentHistory.get(historyPath(request));
+    return rows ? { request, rows } : null;
+  });
   const [number, setNumber] = useState("");
   const [bill, view] = useState(null);
   const [error, fail] = useState("");
   const [loading, wait] = useState(true);
-  const { payments, page, query } = request;
+  const { payments, page } = request;
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]);
     wait(true);
-    client.request((payments ? "payments/" : "orders/") + "?page=" + page + "&" + query, { signal })
+    const path = historyPath(request);
+    client.request(path, { signal })
       .then(rows => {
         if (!signal.aborted) {
+          if (path === historyPath(defaultRequest(payments))) recentHistory.set(path, rows);
           setResult({ request, rows });
           fail("");
         }
@@ -138,7 +147,7 @@ function Ledger({ data, actions }) {
       .catch(e => { if (!controller.signal.aborted) fail(e.message); })
       .finally(() => { if (!controller.signal.aborted) wait(false); });
     return () => controller.abort();
-  }, [request, data.version]);
+  }, [request, data.version, recentHistory]);
 
   async function open(id) {
     try { view(await client.request("orders/" + id + "/")); }
@@ -147,6 +156,9 @@ function Ledger({ data, actions }) {
   function change(next) {
     fail("");
     wait(true);
+    const rows = recentHistory.get(historyPath(next));
+    if (rows) setResult({ request:next, rows });
+    else if (next.payments !== payments) setResult(null);
     load(next);
   }
   function showPayments(next) {

@@ -1,5 +1,5 @@
 import { ThemeToggle } from "../../shared/StaffTheme.jsx";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Bell, Check, ChevronDown, CircleAlert, CloudOff, Download, Fullscreen, Clock3,
   LogOut, MonitorCog, PackagePlus, RefreshCw, X } from "lucide-react";
 import { CounterIcon, TableIcon } from "./BillUI.jsx";
@@ -52,6 +52,10 @@ function Register({ user, signOut }) {
   const name = [user.first_name,user.last_name].filter(Boolean).join(" ") || user.username;
   const tables = data?.permissions.view_tables;
   const products = data?.permissions.add_products;
+  const viewTotals = data?.permissions.view_totals;
+  // Reuse previously viewed rows only within this cashier's current access scope.
+  const recentHistory = useMemo(() => new Map(), [user.id, shop.id, viewTotals]);
+  const recentCatalog = useMemo(() => ({ firstPage:null }), [user.id, shop.id, products]);
   const visible = links.filter(({label}) => label !== "Tables & seats" || tables);
   const canVisit = target => target === "Device settings" || (target === "Add products" && products) ||
     visible.some(({label}) => label === target);
@@ -139,7 +143,7 @@ function Register({ user, signOut }) {
       <main className={onRegister ? "pos-content fixed" : "pos-content"} key={page}>
         {!data ? <div className="box empty-pos" role="status">{sync.error ? "Waiting for connection" : "Loading register…"}</div> :
           onRegister ? <LiveOrders key={queueKey} compact={compact} data={data} selected={selected} select={select} actions={actions}/> :
-          page === "Add products" ? <Products actions={actions} shop={shop}/> :
+          page === "Add products" ? <Products actions={actions} shop={shop} recentCatalog={recentCatalog}/> :
           page === "Tables & seats" ? <Tables data={data} now={now} go={go}/> :
           page === "Device settings" ? <section className="box preferences">
             <h2>Register preferences</h2>
@@ -154,7 +158,7 @@ function Register({ user, signOut }) {
               <p>{install.standalone ? "Running as an installed app." : "Open this site over HTTPS or localhost. Choose Install app in your browser when available."}</p>}
             {install.update && <button disabled={actions.busy} onClick={install.apply}>Reload to update</button>}
             <p>Printing uses the browser print dialog. Match the paper width there or choose Save as PDF.</p>
-          </section> : <History actions={actions} data={data}/>}
+          </section> : <History key={String(viewTotals)} actions={actions} data={data} recentHistory={recentHistory}/>}
       </main>
     </div>
     {account && <Modal title="Cashier account" close={() => showAccount(false)} busy={false}>

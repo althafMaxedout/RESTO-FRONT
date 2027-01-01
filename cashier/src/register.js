@@ -145,8 +145,7 @@ export function useActions(user, sync) {
     const id = newRequestId();
     try {
       freeze(sync.snapshot.version);
-      const result = await recordOnce(client.request, localStorage, prefix, id, data);
-      announce({ message: "Payment recorded for " + result.map(o => "#" + o.id).join(", ") + ".", bill: result[0].id });
+      await recordOnce(client.request, localStorage, prefix, id, data);
     } finally { setPending(readIds()); }
   });
   const reconcile = (id, stop) => act(async () => {
