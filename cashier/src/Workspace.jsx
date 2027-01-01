@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3, Banknote } from "lucide-react";
+import { Check, Plus, Printer, ArrowRightLeft, ChevronLeft, ChevronDown, Clock3 } from "lucide-react";
 import { AmountDue, tableSeat, useBillMoney } from "./BillUI.jsx";
 import { OrderQueue } from "./OrderQueue.jsx";
 import { Modal } from "../../shared/StaffGate.jsx";
@@ -96,7 +96,7 @@ function PaymentTrail({ payments, zone }) {
   </div>);
 }
 
-export function Details({ order, data, actions, openOrders = null }) {
+export function Details({ order, data, actions, openOrders = null, paymentMessage = null }) {
   const [transfer, show] = useState(false);
   const [adding, add] = useState(false);
   const { restaurant, permissions } = data;
@@ -128,6 +128,7 @@ export function Details({ order, data, actions, openOrders = null }) {
       <PaymentTrail payments={order.payments} zone={restaurant.time_zone}/>
     </div>
     <div className="bill-foot">
+      {paymentMessage !== null && <p className="payment-status" role="status">{paymentMessage}</p>}
       <div className="pair grand-total"><span>Total</span><strong>{format(order.total)}</strong></div>
       {canPrint && <div className="bill-actions">
         <button disabled={actions.busy} onClick={() => actions.print(order.id)}><Printer size={20}/>
@@ -182,15 +183,17 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
   const supportsSplit = collectionEnabled && (restaurant.partial_payments ||
     (restaurant.split_payments && (others.length > 0 || methods.length > 1)));
   const paying = compact && payment && canCollect;
-  const blocked = actions.busy || !!actions.pending.length;
+  const blocked = !canCollect || actions.busy || !!actions.pending.length;
   useEffect(() => {
     if (!canCollect) pay(false);
   }, [canCollect]);
   const unavailable = !permissions.collect ? "Collection requires manager permission." :
-    !payable(order) ? "Serve or cancel every round before collecting payment." : "No payment methods enabled.";
+    !methods.length ? "No payment methods enabled." :
+    !canCollect ? "Serve or cancel every round before collecting payment." : "";
   return <>
     {!paying && <section className="box detail" aria-busy={actions.saving}>
-      <Details order={order} actions={actions} data={data} openOrders={openOrders}/>
+      <Details order={order} actions={actions} data={data} openOrders={openOrders}
+        paymentMessage={compact ? null : unavailable}/>
       {compact && (canCollect ?
         <button className="primary collect-now" disabled={blocked} onClick={() => pay(true)}>
           Collect {money(order.outstanding)}</button> :
@@ -201,17 +204,14 @@ function ActiveOrder({ order, data, actions, compact, openOrders }) {
       <h2>{tableSeat(order)}</h2><small>#{order.id}</small>
     </div>}
     {(!compact || paying) && <section className="box checkout" aria-label="Payment">
-      {!canCollect ? <div className="collection">
-        <div className="checkout-body waiting">
-          <AmountDue amount={money(order.outstanding)} supportsSplit={supportsSplit}/>
-          <div className="row"><Banknote size={22}/>{!payable(order) ? "Waiting for service" : "Payment unavailable"}</div>
-          <p>{unavailable}</p>
-        </div>
-      </div> :
-        <CollectionForm key={[order.id,order.outstanding,order.rounds.at(-1).id,...methods,
+      {collectionEnabled ?
+        <CollectionForm key={[order.id,order.outstanding,order.rounds.at(-1)?.id,...methods,
           restaurant.partial_payments,restaurant.split_payments].join("-")}
           order={order} others={others} supportsSplit={supportsSplit}
-          settings={restaurant} busy={blocked} record={actions.collect}/>}
+          settings={restaurant} busy={blocked} record={actions.collect}/> :
+        <div className="collection">
+          <div className="checkout-body"><AmountDue amount={money(order.outstanding)} supportsSplit={false}/></div>
+        </div>}
     </section>}
   </>;
 }

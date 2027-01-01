@@ -308,6 +308,14 @@ try {
           rect(document.querySelector(".checkout") ? ".due strong" : ".order-picker")];
       });
       const initial = await layout();
+      const serviceMessage = page.getByText("Serve or cancel every round before collecting payment.",{exact:true});
+      await page.locator(".detail").getByText(await serviceMessage.innerText(),{exact:true}).waitFor();
+      const payment = page.getByRole("region",{name:"Payment"});
+      if (!mobile) {
+        assert.equal(await payment.locator(".cash-pad").count(),1);
+        assert.equal(await payment.getByText(await serviceMessage.innerText(),{exact:true}).count(),0);
+        assert(await payment.getByRole("button",{name:"Confirm payment"}).isDisabled());
+      }
       const cancel = await btn("Cancel round").boundingBox();
       const print = await btn("Print bill").boundingBox();
       for (const [action,step] of [["Accept","accepted"],["Start preparing","preparing"],["Mark ready","ready"],["Mark served","served"]]) {
@@ -321,7 +329,13 @@ try {
         assert.deepEqual(await btn("Print bill").boundingBox(),print,"Print moved after "+action);
       }
       if (mobile) assert.equal(await btn("Split bill").count(),0);
-      else assert(await btn("Split bill").isEnabled());
+      else {
+        assert(await btn("Split bill").isEnabled());
+        const cash = payment.getByRole("textbox",{name:"Cash received"});
+        await cash.fill("125");
+        assert(await payment.getByRole("button",{name:"Confirm payment"}).isEnabled());
+      }
+      await serviceMessage.waitFor({state:"detached"});
       await page.unroute(roundPath);
       await page.unroute(billsPath);
       await refresh();

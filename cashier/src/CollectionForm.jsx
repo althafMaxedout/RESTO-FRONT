@@ -99,7 +99,7 @@ export default function CollectionForm({ order, others, settings, busy, record, 
   const cashPart = payments.find(p => p.method === "cash");
   const cashDue = cashPart ? minor(cashPart.amount) : 0;
   const canSubmit = valid && (!cashPart || (Number.isSafeInteger(minor(cash)) && minor(cash) >= cashDue));
-  const bills = [{ order_id: order.id, outstanding: order.outstanding, amount: decimal(share), last_round: order.rounds.at(-1).id,
+  const bills = [{ order_id: order.id, outstanding: order.outstanding, amount: decimal(share), last_round: order.rounds.at(-1)?.id,
     items: mode === "item" ? selectedLines.map(i => ({ id: i.id, quantity: items[i.id] })) : [] }];
   if (mode === "full") for (const o of more) bills.push({ order_id: o.id, outstanding: o.outstanding,
     amount: o.outstanding, last_round: o.rounds.at(-1).id, items: [] });

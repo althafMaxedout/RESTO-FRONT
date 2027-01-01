@@ -241,8 +241,10 @@
 }
 .bill-actions svg { width:1.23em; height:1.23em; }
 .waiting { font-size:var(--small); color:var(--muted); }
-.waiting .due { color:var(--ink); }
-.waiting .row { margin:24px 0 8px; font-size:var(--copy); font-weight:600; color:var(--ink); }
+.payment-status {
+  min-height:2.5em; align-content:center; margin-inline:.42vw;
+  font-size:clamp(12px,1vw,15px); line-height:1.25; color:var(--muted);
+}
 .cashier dialog .bill-lines { overflow:visible; flex:none; }
 .cashier dialog .bill-title { margin:0; }
 .cashier dialog .bill-title h2 { font-size:19px; }
