@@ -9,12 +9,12 @@ export function useBillMoney(currency) {
   }).format, [currency]);
 }
 
-export function AmountDue({ amount, label = "Amount due", supportsSplit, splitReady = false, onSplit = null }) {
+export function AmountDue({ amount, label = "Amount due", supportsSplit, splitLabel = "Split bill", onSplit = null }) {
   return <div className="due">
     <span>{label}</span>
     <strong><span style={{ fontSize: "min(1em, " + 145 / amount.length + "cqw)" }}>{amount}</span></strong>
-    {(supportsSplit || splitReady) && <button type="button" aria-haspopup="dialog" disabled={!onSplit} onClick={onSplit}>
-      <Copy size={18}/>{splitReady ? "Edit split" : "Split bill"}
+    {supportsSplit && <button type="button" disabled={!onSplit} onClick={onSplit}>
+      <Copy size={18}/>{splitLabel}
     </button>}
   </div>;
 }
