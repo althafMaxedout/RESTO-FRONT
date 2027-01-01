@@ -34,7 +34,10 @@
   .register .pos-content.fixed { padding-bottom:clamp(10px,1.55dvh,18px); }
   .workspace-pos { display:flex; flex-direction:column; gap:0; width:min(100%,650px); margin:auto; }
   .empty-billing > .box { flex:1; }
-  .empty-billing > .box:is(:first-child,:last-child) { display:none; }
+  .empty-billing > :is(.queue,.checkout),.empty-billing .loading-print,.empty-billing .payment-status { display:none; }
+  .empty-billing .collect-now { display:block; }
+  .loading-rail .loading-field { width:27%; height:calc(var(--tabbar) - 20px); border-radius:17px; }
+  .loading-rail .loading-field:nth-child(n+3) { display:none; }
   .register .workspace-pos .detail { flex:1; padding:0; background:none; box-shadow:none; }
   .register .order-picker {
     display:flex; flex:none; justify-content:space-between; width:100%;
@@ -60,7 +63,7 @@
   .grand-total { min-height:clamp(45px,6.2dvh,66px); font-size:var(--copy); margin:0 4px; }
   .grand-total strong { font-size:1.4em; }
   .bill-actions { margin:4px 0 0; gap:12px; }
-  .register .bill-actions button { min-height:clamp(44px,5.5dvh,57px); font-size:clamp(15px,4.2vw,20px); padding:6px 3px; gap:7px; border-radius:var(--corner); }
+  .register .bill-actions :is(button,:where(.loading-field)) { min-height:clamp(44px,5.5dvh,57px); font-size:clamp(15px,4.2vw,20px); padding:6px 3px; gap:7px; border-radius:var(--corner); }
   .detail .waiting,.register .collect-now {
     margin-top:clamp(11px,1.9dvh,20px); min-height:clamp(50px,6.2dvh,70px); flex:none;
   }
@@ -104,7 +107,7 @@
   .register .detail { padding-block:10px; }
   .bill-title { margin-bottom:10px; }
   .grand-total { min-height:40px; }
-  .register .bill-actions button { min-height:40px; }
+  .register .bill-actions :is(button,:where(.loading-field)) { min-height:40px; }
 }
 @media(max-width:949px) and (max-height:600px) and (orientation:landscape) {
   .register { --tabbar:47px; }
@@ -136,7 +139,7 @@
   .detail .order-card { padding:9px; }
   .line { min-height:58px; }
   .grand-total { min-height:37px; }
-  .register .bill-actions button { min-height:39px; }
+  .register .bill-actions :is(button,:where(.loading-field)) { min-height:39px; }
   .register .payment-view button { min-height:43px; }
   .payment-view { padding-bottom:6px; }
   .payment-view h2 { font-size:17px; }

@@ -23,11 +23,11 @@
 }
 .collection .due { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; column-gap:8px; }
 .due strong span { display:block; white-space:nowrap; }
-.due button {
+.due :is(button,:where(.loading-split)) {
   grid-column:2; grid-row:1/3; padding:.55em .85em; min-height:44px; white-space:nowrap;
   font-size:clamp(14px,1.2vw,22px); border-radius:var(--corner); box-shadow:var(--lift);
 }
-.collection fieldset {
+.collection :is(fieldset,:where(.loading-payment-controls)) {
   display:flex; flex-direction:column; flex:1; min-height:0; min-width:0;
   gap:var(--pay-gap); padding:0; border:0; margin:0;
 }
@@ -40,7 +40,7 @@
 .methods,.keys,.quick { display:grid; gap:clamp(6px,.6vw,13px); }
 .methods { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
 .register :is(.keys,.methods,.quick) button { padding:4px; box-shadow:var(--lift); border-radius:var(--corner); }
-.register .methods button { min-height:var(--control); font-size:clamp(15px,1.23vw,26px); font-weight:600; gap:.72vw; }
+.register .methods :is(button,:where(.loading-field)) { min-height:var(--control); font-size:clamp(15px,1.23vw,26px); font-weight:600; gap:.72vw; }
 .methods button svg { width:1.35em; height:1.35em; }
 .register .methods button[aria-pressed=true]:not(.ticket) { background:var(--selected); color:var(--reverse); border-color:transparent; }
 .cash-pad { flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--pay-gap); }
@@ -76,18 +76,23 @@
   font-size:var(--copy); font-weight:600; }
 .change strong { font-weight:660; text-align:right; font-size:1.3em; letter-spacing:-.035em; }
 .collect-footer { padding:clamp(9px,3.4cqh,36px) var(--pay-pad) clamp(9px,4cqh,41px); }
-.register .collect-footer button.primary {
+.register .collect-footer :is(button.primary,.loading-field) {
   font-size:clamp(18px,1.58vw,32px); width:100%; font-weight:620; border-radius:calc(var(--corner) * 1.26);
   min-height:clamp(44px,9.25cqh,93px); box-shadow:var(--lift);
 }
-.register .collect-footer button.primary:disabled { opacity:.64; }
+.register .collect-footer :is(button.primary,.loading-field):disabled { opacity:.64; }
 .upi-code { display:block; width:min(100%,230px,35cqh); margin:0 auto; }
 .external { display:grid; gap:9px; }
+.empty-billing .cash-entry .loading-line { width:5.5em; }
+.empty-billing .cash-entry .loading-field { min-height:var(--control); }
+.empty-billing .due .loading-line.amount { width:2em; height:.78em; margin-block:.14em .1em; }
+.empty-billing .due .loading-split { width:clamp(64px,7vw,120px); }
+.empty-billing .due { min-height:max(44px,2.5em); }
 @media(max-width:949px) {
   .collection { --cash-size:clamp(18px,5vw,25px); --pay-pad:var(--pad); }
   .register .methods button { gap:6px; font-size:clamp(14px,3.96vw,20px); border-radius:13px; }
   .register .cash-entry .quick-toggle { padding-left:0; }
-  .register .collect-footer button.primary { font-size:clamp(18px,4.82vw,24px); }
+  .register .collect-footer :is(button.primary,.loading-field) { font-size:clamp(18px,4.82vw,24px); }
 }
 @container payment (height < 580px) {
   .collection { --pay-gap:1.45cqh; --pay-pad:clamp(10px,4cqw,22px); --cash-size:clamp(17px,4.3cqw,22px); }
@@ -103,9 +108,9 @@
   .collection .due { display:flex; gap:7px; }
   .collection .due strong { flex:1; text-align:right; margin:0; font-size:clamp(24px,6.5cqh,32px); }
   .collection .due button svg { display:none; }
-  .collection .due button { min-height:30px; font-size:13px; padding:4px 7px; }
+  .collection .due :is(button,:where(.loading-split)) { min-height:30px; font-size:13px; padding:4px 7px; }
   .collection { --pay-gap:1.3cqh; --control:clamp(32px,7.8cqh,38px); --copy:16px; }
-  .register .collect-footer button.primary { font-size:17px; min-height:clamp(39px,9.5cqh,44px); }
+  .register .collect-footer :is(button.primary,.loading-field) { font-size:17px; min-height:clamp(39px,9.5cqh,44px); }
   .register .quick button { min-height:30px; font-size:13px; }
   .collection .keys { gap:4px; }
   .external small { font-size:12px; }

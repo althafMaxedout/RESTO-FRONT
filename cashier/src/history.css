@@ -132,10 +132,11 @@
   .calendar-heading strong { font-size:14px; }
 }
 .history-list {
-  flex:1; min-height:0; display:grid; align-content:start; gap:var(--gap);
+  flex:1; min-height:0; display:flex; flex-direction:column; gap:var(--gap);
   margin-inline:-4px; padding:4px 4px 8px;
   overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-gutter:stable;
 }
+.history-list > * { flex:none; }
 .history-list:focus-visible { outline-offset:-2px; }
 .register button.history-row {
   display:grid;

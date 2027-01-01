@@ -94,7 +94,7 @@ try {
       if (mobile) await openAccount();
       await Promise.all([page.waitForResponse(r => r.url().endsWith("/api/register/")), btn("Refresh").click()]);
     };
-    await page.locator(".detail .bill-lines").waitFor();
+    await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
     if (width === 1366 || width === 390) {
       await page.evaluate(() => document.fonts.ready);
       const layout = () => page.locator(".pos-header,.workspace-pos > .box:visible")
@@ -118,7 +118,16 @@ try {
       await page.reload();
       await page.getByRole("status",{name:"Checking your session"}).waitFor();
       assert.equal(await page.locator(".staff-login").count(),0);
-      assert.equal(await page.locator(".empty-billing .box:visible").count(),mobile ? 1 : 3);
+      const loadingPanels = page.locator(".empty-billing");
+      assert.equal(await loadingPanels.locator(".box:visible").count(),mobile ? 1 : 3);
+      assert.equal(await loadingPanels.innerText(),"");
+      assert.equal(await loadingPanels.locator("button,input").count(),0);
+      await loadingPanels.locator(".detail .line .loading-line").first().waitFor();
+      if (mobile) await loadingPanels.locator(".collect-now.loading-field").waitFor();
+      else {
+        await loadingPanels.locator(".queue .loading-search").waitFor();
+        assert.equal(await loadingPanels.locator(".keys .loading-field:visible").count(),12);
+      }
       assert.deepEqual(await layout(),billingLayout);
       profileResponse.resolve();
       await page.getByRole("status",{name:"Loading register"}).waitFor();
@@ -126,7 +135,7 @@ try {
       assert.equal(await page.getByText("Loading register…",{exact:true}).count(),0);
 
       registerResponse.resolve();
-      await page.locator(".detail .bill-lines").waitFor();
+      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.deepEqual(await layout(),billingLayout);
       await page.unroute("**/api/me/");
       await page.unroute("**/api/register/");
@@ -171,7 +180,7 @@ try {
       await openAccount();
       await btn("Use dark theme").click();
       await page.reload();
-      await page.locator(".detail .bill-lines").waitFor();
+      await page.locator(".workspace-pos:not(.empty-billing) .detail .bill-lines").waitFor();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       await openAccount();
       await btn("Use light theme").click();
@@ -399,6 +408,18 @@ try {
         route.fulfill({json:{count:scrollBills.length,results:scrollBills,previous:null,next:null}}));
       await btn("Search").click();
       await billRows.last().getByText("Bill #189",{exact:true}).waitFor({state:"attached"});
+      const checkBillRowsFit = async () => {
+        const clipped = await billRows.evaluateAll(rows => rows.flatMap(row => {
+          const { top, bottom } = row.getBoundingClientRect();
+          const content = row.querySelectorAll(".history-location,.history-when,.history-status,strong");
+          return [...content].filter(element => {
+            const bounds = element.getBoundingClientRect();
+            return bounds.top < top - 1 || bounds.bottom > bottom + 1;
+          }).map(element => element.textContent.trim());
+        }));
+        assert.deepEqual(clipped,[],"Every bill row should fit its full contents");
+      };
+      await checkBillRowsFit();
       const headerPositions = () => page.locator(".collections,.history-title,.history-tools")
         .evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top));
       const positions = await headerPositions();
@@ -414,6 +435,7 @@ try {
       if (mobile) {
         await page.setViewportSize({width:568,height:320});
         assert(await results.evaluate(el => el.clientHeight > 48 && el.scrollHeight > el.clientHeight));
+        await checkBillRowsFit();
         await page.setViewportSize({width,height});
       }
       await page.unroute(closedBillsPath);
@@ -426,8 +448,10 @@ try {
       const billsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open";
       const roundPath = "**/api/orders/3/rounds/3/";
       await page.route(billsPath, route => route.fulfill({json:{count:1,results:[active],next:null,previous:null}}));
-      await page.route(roundPath, route => {
+      let roundResponse;
+      await page.route(roundPath, async route => {
         assert.equal(route.request().method(),"PATCH");
+        await roundResponse.promise;
         last.status = route.request().postDataJSON().status;
         return route.fulfill({json:active});
       });
@@ -458,7 +482,15 @@ try {
         assert.equal(await page.locator(".detail").getByRole("button",{name:"Split bill"}).count(),0);
         if (!mobile) assert(await btn("Split bill").isDisabled());
         assert.deepEqual(await btn("Cancel round").boundingBox(),cancel,"Round controls moved");
-        await btn(action).click();
+        roundResponse = Promise.withResolvers();
+        try {
+          await btn(action).click();
+          await page.locator(".detail[aria-busy=true]").waitFor();
+          assert(await btn(action).isDisabled());
+          assert.equal(await btn(action).evaluate(button => getComputedStyle(button).cursor),"default");
+        } finally {
+          roundResponse.resolve();
+        }
         await page.locator(".round:last-child."+step).waitFor();
         assert.equal(await page.locator(".desk > .message").count(),0);
         assert.deepEqual(await layout(),initial,"Bill shifted after "+action);

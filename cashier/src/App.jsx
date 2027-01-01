@@ -39,9 +39,71 @@ function RegisterBrand({ name = undefined }) {
 
 function EmptyBilling({ label }) {
   return <div className="workspace-pos empty-billing" role="status" aria-label={label}>
-    <div className="box" aria-hidden="true"/>
-    <div className="box" aria-hidden="true"/>
-    <div className="box" aria-hidden="true"/>
+    <div className="box queue" aria-hidden="true">
+      <div className="queue-top">
+        <div className="queue-label"><span className="loading-line"/><span className="filter-picker"/></div>
+        <div className="loading-field loading-search"/>
+      </div>
+      <div className="scroll-list">
+        <div className="loading-ticket">
+          <div className="bill-id"><span className="loading-line"/><span className="loading-line short"/></div>
+          <span className="loading-line amount"/>
+        </div>
+      </div>
+    </div>
+    <div className="box detail" aria-hidden="true">
+      <div className="order-picker loading-field"/>
+      <div className="bill-title">
+        <div className="location"><span className="loading-line"/><span className="loading-line short"/></div>
+        <span className="loading-field loading-print"/>
+      </div>
+      <div className="order-card">
+        <div className="bill-lines">
+          <div className="round-info"/>
+          <div className="line">
+            <span className="loading-field dish"/>
+            <div className="dish-name"><span className="loading-line"/><span className="loading-line short"/></div>
+            <span className="loading-line amount"/>
+          </div>
+          <div className="line">
+            <div className="dish-name"><span className="loading-line"/><span className="loading-line short"/></div>
+            <span className="loading-line amount"/>
+          </div>
+        </div>
+        <div className="bill-foot">
+          <div className="payment-status"/>
+          <div className="pair grand-total"><span className="loading-line short"/><span className="loading-line amount"/></div>
+          <div className="bill-actions"><span className="loading-field"/></div>
+        </div>
+      </div>
+      <div className="collect-now loading-field"/>
+    </div>
+    <div className="box checkout" aria-hidden="true">
+      <div className="collection">
+        <div className="checkout-body">
+          <div className="due">
+            <span className="loading-line short"/>
+            <strong><span className="loading-line amount"/></strong>
+            <span className="loading-field loading-split"/>
+          </div>
+          <div className="loading-payment-controls">
+            <div className="methods">
+              {Array.from({length:3}, (_,index) => <span className="loading-field" key={index}/>)}
+            </div>
+            <div className="cash-pad">
+              <div className="cash-entry"><span className="loading-line"/><span className="loading-field"/></div>
+              <div className="keypad">
+                <div className="keys">
+                  {Array.from({length:12}, (_,index) => <span className="loading-field" key={index}/>)}
+                </div>
+                <div className="change"/>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="collect-footer"><span className="loading-field"/></div>
+      </div>
+    </div>
   </div>;
 }
 
@@ -50,7 +112,9 @@ function RegisterLoading({ label }) {
     <div className="desk">
       <header className="pos-header">
         <RegisterBrand/>
-        <div className="rail" aria-hidden="true"/>
+        <div className="rail loading-rail" aria-hidden="true">
+          {Array.from({length:5}, (_,index) => <span className="loading-field" key={index}/>)}
+        </div>
         <div className="tools"><span className="header-action-placeholder" aria-hidden="true"/></div>
       </header>
       <main className="pos-content fixed">
