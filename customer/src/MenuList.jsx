@@ -49,29 +49,14 @@ function FilterChips({ items, filters, change, active }) {
 function DishCard({ product, count, setDetail, disabled, limit, quantity, priority }) {
   const open = () => setDetail(product);
   const money = useMoney();
-  const { name, available, diet, custom, description, prep_minutes, recommended } = product;
+  const { name, available, custom } = product;
   return <article className="dish" data-dish={product.id} data-sold={!available}>
-    <div className="dish-media">
-      <DishImage src={product.image_url} priority={priority} fallback="cloche" />
-      {recommended && <span className="recommended"><Icon name="star" />Recommended</span>}
-    </div>
-    <div className="dish-copy">
-      <h3><button aria-haspopup="dialog" onClick={open}>{name}</button></h3>
-      {description && <p className="dish-description">{description}</p>}
-      <div className="dish-tags">
-        <Diet diet={diet} short />
-        {prep_minutes ? <span className="prep"><Icon name="clock" />{prep_minutes} min</span> : null}
-      </div>
-    </div>
+    <DishImage src={product.image_url} priority={priority} fallback="cloche" />
+    <h3><button aria-haspopup="dialog" onClick={open}>{name}</button></h3>
     <div className="dish-footer">
-      <div className="dish-price-block">
-        <strong className="dish-price">
-          {custom && <span className="dish-price-prefix">From </span>}{money(product.startPrice / 100)}
-        </strong>
-        {available && (count >= limit || custom) && <small className="dish-quantity-note">
-          {count >= limit ? "Limit reached" : count ? count + " in cart" : "Customisable"}
-        </small>}
-      </div>
+      <strong className="dish-price">
+        {custom && <span className="dish-price-prefix">From </span>}{money(product.startPrice / 100)}
+      </strong>
       <div className="dish-action">
         {!available ? <strong className="sold-label">Sold out</strong> :
           !custom && count ? <Stepper name={name} value={count} max={limit} disabled={disabled}
@@ -93,6 +78,7 @@ export default function MenuList({ items, location, scrollArea, cart, disabled, 
   const [showFilters, setShowFilters] = useState(false);
   const [detail, setDetail] = useState(null);
   const search = useRef(null);
+  const gallery = useRef(null);
   const categories = useMemo(() => {
     const photos = new Map();
     for (const item of items) {
@@ -107,31 +93,31 @@ export default function MenuList({ items, location, scrollArea, cart, disabled, 
   function change(values) {
     setFilters({ ...filters, ...values });
     scrollArea.current.scrollTop = 0;
+    if (gallery.current) gallery.current.scrollLeft = 0;
   }
   const title = location.appearance?.title?.trim();
   const customTitle = Boolean(title && !["menu", location.restaurant, ...categories.keys()]
     .some(name => name.toLowerCase() === title.toLowerCase()));
   const heading = <h2 className="catalog-title" data-custom={customTitle}>
-    {customTitle ? title : <>Hungry? <span>Explore the menu.</span></>}
+    {customTitle ? title : "Menu"}
   </h2>;
-  if (!items.length) return <>
+  if (!items.length) return <div className="catalog">
     {heading}
     <EmptyState icon="dishes" title="No dishes available">
-      <p>Check back with the restaurant in a little while.</p>
       <button className="text-action" onClick={refresh} disabled={refreshing}><Icon name="refresh" />Refresh menu</button>
     </EmptyState>
-  </>;
+  </div>;
   const products = (rows, firstGroup = true) => rows.map((product, i) =>
     <ProductCard product={product} key={product.id} priority={firstGroup && i < 2}
       count={cart.counts.get(String(product.id)) || 0} limit={limit} setDetail={setDetail}
       disabled={disabled} quantity={quantity} />);
-  return <>
+  return <div className="catalog">
     {heading}
     <div className="menu-tools">
       <div className="search-row">
         <div className="search-box">
           <Icon name="search" />
-          <input ref={search} type="search" aria-label="Search dishes" placeholder="Search dishes or drinks"
+          <input ref={search} type="search" aria-label="Search dishes" placeholder="Search dishes"
             value={filters.query} onChange={e => change({ query: e.target.value })} />
           {filters.query && <button aria-label="Clear search" onClick={() => {
             change({ query: "" }); search.current.focus();
@@ -159,14 +145,13 @@ export default function MenuList({ items, location, scrollArea, cart, disabled, 
     </div>
     <span className="sr-only" role="status">{groups.reduce((n, [, rows]) => n + rows.length, 0)} results</span>
     {!groups.length ? <EmptyState icon="search" title="No matching dishes">
-      <p>Try another name or check all categories.</p>
       <button className="text-action" onClick={() => change(defaultFilters)}>Clear filters</button>
     </EmptyState> : list ? groups.map(([category, rows], i) => <section key={category} className="category">
       <h2>{category}</h2>
       <div className="dish-grid">{products(rows, i === 0)}</div>
-    </section>) : <div className="dish-grid">{products(groups.flatMap(([, rows]) => rows))}</div>}
+    </section>) : <div ref={gallery} className="dish-grid dish-gallery">{products(groups.flatMap(([, rows]) => rows))}</div>}
     {detail && <ProductDetails product={detail} location={location} note={note} disabled={disabled}
       remaining={limit - (cart.counts.get(String(detail.id)) || 0)} onClose={() => setDetail(null)}
       add={(key, qty, instructions) => { quantity(key, qty, instructions); setDetail(null); }} />}
-  </>;
+  </div>;
 }
