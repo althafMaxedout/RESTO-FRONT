@@ -202,9 +202,10 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
     <Icon name="receipt" />Order #{bill?.id} · {bill?.status === "paid" ? "Paid" : "Cancelled"}<span>View order →</span>
   </button>;
   return <>
-    <RestaurantHeader location={location} accepting={accepting} more={() => !busy && showTab("more")} />
+    <RestaurantHeader location={location} accepting={accepting} onScan={onScan}
+      onOrders={() => showTab("order")} activeBill={activeBill} disabled={busy} />
     <div className="menu-scroll" ref={scrollArea}>
-      <main className={"menu-frame " + (tab === "menu" ? "menu-page" : "visit-page")} data-small={items.length <= 1}>
+      <main className={"menu-frame " + (tab === "menu" ? "menu-page" : "visit-page")}>
         {tab !== "menu" && <h2 className="page-title">{{ cart: "Your cart", order: "My orders", more: "More" }[tab]}</h2>}
         {error && (tab === "cart" || tab === "menu") && <div className="warning" role="alert">
           {error}{tab === "cart" && !visit.pending && retry}

@@ -3,6 +3,9 @@
   --tint: color-mix(in srgb, var(--primary) 8%, var(--surface));
   --canvas: color-mix(in srgb, var(--paper) 30%, var(--surface));
   --subtle: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --chrome: #1d1c1b;
+  --highlight: #ff8866;
+  --highlight-soft: color-mix(in srgb, var(--highlight) 22%, var(--surface));
   --positive: #167344;
   --negative: #b52f30;
   --warm: #ac4b0a;
@@ -51,45 +54,69 @@
 .customer-menu .table-seats button { min-height: 52px; margin: 0; border-radius: 14px; padding: 10px; }
 .customer-menu .table-picker > button { background: var(--surface); color: var(--forest); }
 .menu-frame { margin-inline: auto; width: min(100%, var(--max)); padding-inline: var(--gutter); }
-.restaurant-header, .menu-nav, .basket-dock { flex: none; background: var(--surface); }
-.restaurant-header { position: static; border: none; z-index: auto; }
-.restaurant-header .menu-frame { display: flex; align-items: center; gap: 12px; padding-block: 16px 10px; }
+.restaurant-header, .menu-nav, .basket-dock { flex: none; }
+.restaurant-header { position: static; border: 0; z-index: auto; }
+.restaurant-header .menu-frame { display: flex; align-items: center; gap: 9px; padding-block: 12px 4px; }
 .restaurant-logo {
-  width: 46px; aspect-ratio: 1; position: relative; border-radius: 15px; flex: none;
-  color: var(--on-primary); background: var(--primary); display: grid; place-items: center;
+  width: 34px; aspect-ratio: 1; position: relative; border-radius: 11px; flex: none;
+  color: var(--ink); background: var(--highlight-soft); display: grid; place-items: center;
 }
 .restaurant-logo img { position: absolute; inset: 0; width: 100%; height: 100%; background: white; object-fit: contain; border-radius: inherit; }
-.restaurant-logo .icon { width: 29px; height: 29px; stroke-width: 1.55; }
+.restaurant-logo .icon { width: 19px; height: 19px; stroke-width: 1.65; }
 .identity-copy { min-width: 0; flex: 1; }
-.identity-copy h1 { max-height: 2.48em; overflow: auto; }
+.restaurant-header h1 { max-height: 2.48em; overflow: auto; font-family: inherit; font-size: 15px; }
 .seat-info, .availability { display: flex; align-items: center; flex-wrap: wrap; }
-.seat-info { color: var(--muted); gap: 2px 12px; font-size: 12px; margin-top: 3px; font-weight: 500; }
+.seat-info { color: var(--muted); gap: 1px 8px; font-size: 11px; margin-bottom: 2px; font-weight: 500; }
 .seat-info .seat span { margin-inline: 1px; }
-.availability { gap: 5px; color: var(--negative); font-weight: 590; }
+.availability { gap: 4px; color: var(--negative); font-weight: 590; }
 .availability[data-open="true"] { color: var(--positive); }
-.availability::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
-.round-action { width: 40px; height: 40px; border-radius: 50%; background: var(--subtle); flex: none; }
-.menu-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 165px 14px; }
+.availability::before { content: ""; width: 5px; height: 5px; background: currentColor; border-radius: 50%; }
+.round-action {
+  width: 44px; height: 44px; border-radius: 50%; flex: none;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+}
+.header-actions { display: flex; margin-right: -7px; }
+.header-actions .round-action { background: transparent; border: none; position: relative; }
+.header-actions .icon { width: 18px; height: 18px; stroke-width: 1.7; }
+.header-order-dot {
+  position: absolute; top: 10px; right: 10px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--highlight); border: 1px solid var(--surface);
+}
+.menu-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 190px 40px; }
 .menu-scroll:has(dialog[open]) { overflow: hidden; }
-.menu-page { padding-bottom: 22px; }
-.menu-nav { border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.menu-nav > div { display: flex; justify-content: space-evenly; margin: auto; max-width: 540px; }
+.menu-page { padding-block: 13px 40px; }
+.menu-nav {
+  position: relative; z-index: 3; pointer-events: none; margin-top: -24px;
+  padding: 5px var(--gutter) max(11px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--canvas) 88%);
+}
+.basket-dock + .menu-nav { margin-top: 0; background: var(--canvas); }
+.menu-nav > div {
+  display: flex; gap: 4px; margin: auto; max-width: 300px; padding: 3px;
+  pointer-events: auto; border: 1px solid #ffffff1f; border-radius: 999px;
+  background: var(--chrome); box-shadow: 0 5px 16px #1b171a44;
+}
 .menu-nav button {
-  flex-direction: column; flex: 1; gap: 2px; color: var(--muted); padding: 6px 0;
-  min-height: 60px; font-size: 12px; font-weight: 540; border-radius: 12px;
+  flex: 1; gap: 4px; color: #eeeae8; padding: 1px 4px;
+  min-height: 44px; min-width: 0; font-size: 12px; font-weight: 540; border-radius: 38px; white-space: nowrap;
 }
-.menu-nav button > span { position: relative; width: 52px; height: 28px; display: grid; place-items: center; border-radius: 20px; }
-.menu-nav [aria-current] { color: var(--forest); font-weight: 680; }
-.menu-nav [aria-current] > span { background: var(--tint); }
+.menu-nav .nav-icon { position: relative; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; }
+.menu-nav .icon { width: 20px; height: 20px; stroke-width: 1.65; }
+.menu-nav [aria-current] { color: var(--highlight); font-weight: 690; }
+.menu-nav [aria-current] .nav-icon {
+  background: linear-gradient(150deg, #ffad91, var(--highlight) 74%);
+  color: var(--chrome); box-shadow: inset 0 1px 2px #fff6, 0 1px 4px #0005;
+}
+.customer-menu .menu-nav :focus-visible { outline-color: var(--highlight); outline-offset: -2px; }
 .menu-nav :is(i,b) {
-  position: absolute; left: 60%; top: -3px; background: var(--primary); color: var(--on-primary);
-  font-size: 11px; line-height: 17px; padding: 0 4px; min-width: 17px; border-radius: 30px;
+  position: absolute; left: 68%; top: -2px; background: var(--highlight); color: var(--chrome);
+  font-size: 10px; line-height: 16px; padding: 0 4px; min-width: 16px; border: 1px solid var(--chrome); border-radius: 30px;
 }
-.menu-nav i { min-width: 0; width: 9px; height: 9px; padding: 0; background: var(--positive); top: 1px; border: 1px solid var(--surface); }
-.basket-dock { padding: 8px var(--gutter); background: var(--canvas); }
+.menu-nav i { min-width: 0; width: 9px; height: 9px; padding: 0; background: #94e4ae; top: 1px; }
+.basket-dock { position: relative; z-index: 3; padding: 5px var(--gutter) 0; background: var(--canvas); }
 .basket-dock button {
-  color: var(--on-primary); background: var(--primary); border-radius: 15px; min-height: 54px;
-  font-size: 15px; padding: 10px 17px; width: min(100%, 590px); margin: auto; text-align: left;
+  color: var(--on-primary); background: var(--primary); border-radius: 30px; min-height: 49px;
+  font-size: 15px; padding: 8px 17px; width: min(100%, 420px); margin: auto; text-align: left;
   box-shadow: 0 3px 10px #162d2117; animation: rise .16s ease-out;
 }
 .basket-dock button strong { margin-left: auto; flex: none; font-weight: 650; }
@@ -189,10 +216,8 @@ div.warning { background: color-mix(in srgb, var(--negative) 7%, var(--surface))
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @media (max-width: 370px) {
   .customer-menu { --gutter: 13px; }
-  .restaurant-header .menu-frame { gap: 9px; padding-top: 10px; }
-  .restaurant-logo { width: 40px; border-radius: 12px; }
-  .restaurant-header h1 { font-size: 20px; }
-  .seat-info { gap: 1px 6px; }
+  .restaurant-header .menu-frame { gap: 7px; padding-top: 10px; }
+  .seat-info { gap: 0 6px; }
   .basket-dock button { font-size: 14px; padding-inline: 12px; gap: 6px; }
   .surface { padding-inline: 12px; }
   .progress li { font-size: 11px; }
@@ -202,33 +227,22 @@ div.warning { background: color-mix(in srgb, var(--negative) 7%, var(--surface))
 }
 @media (max-width: 640px) {
   .customer-menu dialog { margin: auto 0 0; border-radius: 22px 22px 0 0; width: 100%; }
-  .customer-menu:has(.menu-page) { background: var(--surface); }
+  .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (min-width: 641px) {
-  .restaurant-header { border-bottom: 1px solid var(--line); }
-  .restaurant-header .menu-frame { padding-block: 18px; }
-  .basket-dock { padding-block: 14px; }
+  .restaurant-header .menu-frame { padding-block: 14px 6px; }
+  .restaurant-header h1 { font-size: 17px; }
+  .menu-page { padding-top: 20px; }
+  .menu-nav > div { max-width: 420px; }
+  .menu-nav .nav-icon { width: 34px; height: 34px; }
 }
-@media (min-width: 900px) {
-  .customer-menu:has(> .menu-nav) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-  .restaurant-header, .menu-nav { grid-area: 1 / 1; }
-  .restaurant-header .menu-frame { padding-right: 490px; }
-  .restaurant-header .round-action { display: none; }
-  .menu-nav { position: relative; z-index: 1; background: none; width: 445px; align-self: center; justify-self: end; padding: env(safe-area-inset-top) 0 0; margin-right: max(var(--gutter), (100vw - var(--max)) / 2 + var(--gutter)); border: none; }
-  .menu-nav > div { gap: 6px; }
-  .menu-nav button { flex: auto; flex-direction: row; gap: 8px; min-height: 44px; font-size: 14px; padding: 8px 12px; }
-  .menu-nav button:hover { background: var(--subtle); }
-  .menu-nav button[aria-current] { background: var(--tint); }
-  .menu-nav button > span { width: 22px; }
-  .menu-nav [aria-current] > span { background: none; }
-  .menu-scroll { grid-area: 2 / 1; }
-  .basket-dock { grid-area: 3 / 1; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+@media (hover: hover) {
+  .menu-nav button:not(:disabled):hover { background: #ffffff16; }
 }
 @media (max-height: 540px) {
-  .restaurant-header .menu-frame { padding-block: 5px; }
-  .menu-nav button { min-height: 44px; flex-direction: row; font-size: 12px; }
-  .menu-nav button > span { width: 25px; }
-  .basket-dock { padding-block: 4px; }
+  .restaurant-header .menu-frame { padding-block: 6px; }
+  .menu-nav { margin-top: 0; }
+  .basket-dock { padding-top: 4px; }
   .basket-dock button { min-height: 42px; }
   .menu-scroll { scroll-padding-top: 0; }
 }

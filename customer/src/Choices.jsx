@@ -11,9 +11,9 @@ export function Diet({ diet, short = false }) {
   </span>;
 }
 
-export function DishImage({ src, priority = false }) {
+export function DishImage({ src, priority = false, fallback }) {
   const [broken, setBroken] = useState(null);
-  if (!src || broken === src) return null;
+  if (!src || broken === src) return fallback ? <div className="food-photo photo-placeholder"><Icon name={fallback} /></div> : null;
   return <div className="food-photo">
     <img key={src} src={src} alt="" loading={priority ? "eager" : "lazy"} referrerPolicy="no-referrer"
       onLoad={e => e.currentTarget.classList.add("loaded")} onError={() => setBroken(src)} />

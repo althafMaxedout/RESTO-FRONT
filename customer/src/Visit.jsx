@@ -4,7 +4,7 @@ import { Icon, Seat } from "./shared.jsx";
 import { DishImage, OrderNote, Stepper } from "./Choices.jsx";
 import { EmptyState } from "./MenuList.jsx";
 
-export function RestaurantHeader({ location, accepting, more }) {
+export function RestaurantHeader({ location, accepting, onScan, onOrders, activeBill, disabled }) {
   const logo = imagePath(location.appearance?.logo);
   return <header className="restaurant-header">
     <div className="menu-frame">
@@ -13,30 +13,36 @@ export function RestaurantHeader({ location, accepting, more }) {
         {logo && <img src={logo} key={logo} alt="" onError={e => { e.currentTarget.hidden = true; }} />}
       </div>
       <div className="identity-copy">
-        <h1>{location.restaurant}</h1>
         <div className="seat-info">
           <Seat location={location} />
           <span className="availability" data-open={accepting}>{accepting ? "Open for orders" : "Ordering paused"}</span>
         </div>
+        <h1>{location.restaurant}</h1>
       </div>
-      <button className="round-action" onClick={more} aria-label="More options"><Icon name="more" /></button>
+      <div className="header-actions">
+        <button className="round-action" onClick={onScan} disabled={disabled} aria-label="Scan table QR"><Icon name="scan" /></button>
+        <button className="round-action" onClick={onOrders} disabled={disabled}
+          aria-label={activeBill ? "View orders, open order" : "View orders"}>
+          <Icon name="receipt" />{activeBill && <i className="header-order-dot" aria-hidden="true" />}
+        </button>
+      </div>
     </div>
   </header>;
 }
 
 export function Navigation({ tab, showTab, count, activeBill, disabled }) {
   const tabs = [
-    ["menu", "dishes", "Menu"], ["cart", "bag", "Cart"],
+    ["menu", "cloche", "Menu"], ["cart", "bag", "Cart"],
     ["order", "receipt", "My orders"], ["more", "more", "More"],
   ];
   return <nav className="menu-nav" aria-label="Customer navigation">
     <div>{tabs.map(([key, icon, label]) => (
       <button key={key} disabled={disabled} aria-current={tab === key ? "page" : undefined} onClick={() => showTab(key)}>
-        <span><Icon name={icon} />
+        <span className="nav-icon"><Icon name={icon} />
           {key === "cart" && count > 0 && <b>{count}</b>}
           {key === "order" && activeBill && <i><span className="sr-only">Open</span></i>}
         </span>
-        {label}
+        <span className="nav-label">{label}</span>
       </button>
     ))}</div>
   </nav>;
