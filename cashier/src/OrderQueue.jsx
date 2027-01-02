@@ -10,7 +10,7 @@ export function SearchField({ value, onChange, placeholder = "Search orders" }) 
 
 const filters = {
   All: () => true, New: submitted, "In service": o => !payable(o),
-  Payable: payable, Partial: o => o.payment_status === "partial",
+  "Bill requested": o => Boolean(o.bill_requested_at), Payable: payable, Partial: o => o.payment_status === "partial",
 };
 
 // Show the next actionable round before any completed rounds.
@@ -21,6 +21,13 @@ const queueStages = [
   ["accepted", "Accepted", "green"],
   ["served", "Served", "green"],
 ];
+
+export function matchesOrder(order, query) {
+  const foods = order.rounds.flatMap(round => round.items.map(item => [item.name, item.variant_name].join(" ")));
+  const terms = [order.id, "#" + order.id, seatLabel(order), tableSeat(order), order.waiter,
+    "Table " + String(order.table).padStart(2,"0"), "Seat " + String(order.seat_number).padStart(2,"0"), ...foods];
+  return terms.join(" ").toLowerCase().includes(query);
+}
 
 export function orderQueueStage(order) {
   const statuses = new Set(order.rounds.map(round => round.status));
@@ -51,8 +58,7 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
   const [tab, setTab] = useState("All");
   const money = useBillMoney(restaurant.currency);
   const query = search.trim().toLowerCase();
-  const results = orders.filter(o => filters[tab](o) &&
-    [o.id, "#" + o.id, seatLabel(o), tableSeat(o), o.waiter].join(" ").toLowerCase().includes(query));
+  const results = orders.filter(o => filters[tab](o) && matchesOrder(o, query));
 
   const queue = <section className="box queue">
     <div className="queue-top">
@@ -66,7 +72,7 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
         </label>
         {close && <button className="close-sheet" aria-label="Close orders" onClick={close}><X/></button>}
       </div>
-      <SearchField value={search} onChange={setSearch}/>
+      <SearchField value={search} onChange={setSearch} placeholder="Search orders or food"/>
     </div>
     <div className="scroll-list">
       {results.map(order => {
@@ -77,6 +83,7 @@ export function OrderQueue({ orders, current, restaurant, choose, close = null }
           <strong className="ticket-total">{money(order.outstanding)}</strong>
           <span className="ticket-state">
             <span className={"tag " + tone}>{label}</span>
+            {order.bill_requested_at && <span className="tag blue">Bill requested</span>}
             {order.payment_status === "partial" && <span className="tag amber">Part paid</span>}
             {stage === "submitted" && <span className="ticket-items">{order.rounds.filter(round => round.status === stage)
               .flatMap(round => round.items.map(item => item.quantity + " × " + item.name)).join(", ")}</span>}

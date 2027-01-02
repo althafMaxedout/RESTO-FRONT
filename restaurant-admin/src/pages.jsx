@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { cashierEditor, tableEditor } from "./editors.jsx";
+import { cashierEditor, waiterEditor, tableEditor } from "./editors.jsx";
 import {
   Button, Empty, fullName, Grid, Pagination, Panel, Pill,
 } from "./ui.jsx";
@@ -44,6 +44,21 @@ function Cashiers({ data, edit, ...pagination }) {
   );
 }
 
+function Waiters({ data, edit, ...pagination }) {
+  const rows = data.results.map(waiter => ({
+    id: waiter.id,
+    cells: [
+      <strong>{waiter.username}{waiter.email && <span className="subtext">{waiter.email}</span>}</strong>,
+      fullName(waiter) || "—",
+      <Pill state={waiter.is_active ? "good" : ""}>{waiter.is_active ? "Active" : "Disabled"}</Pill>,
+      <Button className="secondary small" onClick={() => edit(waiterEditor(waiter))}>Edit</Button>,
+    ],
+  }));
+  return <ListPanel data={data} rows={rows} headers={["Username", "Name", "Access", "Actions"]} noun="waiter" {...pagination}>
+    <Empty title="No waiter accounts">Add a waiter to give them access to live orders and bill handoff.</Empty>
+  </ListPanel>;
+}
+
 export const pages = {
   overview: {
     title: "Overview",
@@ -68,6 +83,12 @@ export const pages = {
     action: { label: "Add cashier", form: () => cashierEditor() },
     load: ({ page, signal }) => api(`cashiers/?page=${page}`, { signal }),
     Component: Cashiers,
+  },
+  waiters: {
+    title: "Waiters",
+    action: { label: "Add waiter", form: () => waiterEditor() },
+    load: ({ page, signal }) => api("waiters/?page=" + page, { signal }),
+    Component: Waiters,
   },
   tables: {
     title: "Tables & QR codes",

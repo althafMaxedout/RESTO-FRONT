@@ -138,13 +138,23 @@ export function Orders({ bill, notice, browse, restart, accepting }) {
         <span className="payment">{bill.status === "cancelled" ? "Cancelled" : payment}</span>
       </div>
       <p>Table {bill.table} · Seat {bill.seat_number}</p>
-      <details className="bill-details">
-        <summary>View bill <strong>{money(bill.total)}</strong></summary>
-        <div className="line">Total<span>{money(bill.total)}</span></div>
+      {bill.bill_requested_at && active && <p role="status" className="notice">Your bill was sent to the cashier.</p>}
+    </section>
+    <section className="surface" aria-labelledby="live-bill-heading">
+      <h2 id="live-bill-heading">Your bill</h2>
+      <div className="bill-details">
+        {bill.rounds.filter(round => round.status !== "cancelled").flatMap(round => round.items.map(item =>
+          <div className="line ordered-item" key={item.id}>
+            <div>{item.quantity} × {item.name}
+              {item.variant_name && <p>{item.variant_name}</p>}
+            </div>
+            <span>{money(item.line_total ?? Number(item.unit_price) * item.quantity)}</span>
+          </div>))}
+        <div className="line">Total<strong>{money(bill.total)}</strong></div>
         <div className="line">Paid<span>{money(bill.paid_amount ?? bill.collected)}</span></div>
+        {active && <div className="line">Balance due<strong>{money(bill.outstanding)}</strong></div>}
         {bill.payment_method && <div className="line">Payment method<span>{bill.payment_method.toUpperCase()}</span></div>}
-      </details>
-      {active && <strong className="line">Outstanding<span>{money(bill.outstanding)}</span></strong>}
+      </div>
     </section>
     {bill.rounds.map((round, index) => <section className="surface order-round" key={round.id}>
       <div className="line">
@@ -156,7 +166,7 @@ export function Orders({ bill, notice, browse, restart, accepting }) {
         <div>{item.quantity} × {item.name}
           <p>{[item.variant_name, ...item.addons.map(a => a.quantity + " × " + a.name)].filter(Boolean).join(" · ")}</p>
         </div>
-        <span>{money(Number(item.unit_price) * item.quantity)}</span>
+        <span>{money(item.line_total ?? Number(item.unit_price) * item.quantity)}</span>
       </div>)}
       {round.note && <p>{round.note}</p>}
     </section>)}

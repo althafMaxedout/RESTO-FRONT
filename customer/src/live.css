@@ -137,9 +137,9 @@ div.warning { background: color-mix(in srgb, var(--negative) 7%, var(--surface))
 .bill-summary h2 { margin-bottom: 16px; }
 .bill-summary strong { font-size: 16px; }
 .bill-summary .checkout { margin-top: 18px; justify-content: space-between; flex-wrap: wrap; }
-.bill-details { margin: 16px 0; padding-block: 12px; border-block: 1px solid var(--line); }
-.bill-details summary { cursor: pointer; color: var(--forest); font-weight: 620; }
-.bill-details summary strong { float: right; }
+.bill-details { display: grid; gap: 8px; margin-top: 12px; }
+.bill-details > .ordered-item { margin: 0; }
+.bill-details > .line:last-child { padding-top: 8px; border-top: 1px solid var(--line); }
 .payment { background: var(--tint); color: var(--forest); border-radius: 20px; padding: 5px 10px; font-weight: 620; font-size: 13px; }
 .progress { display: flex; margin: 20px -10px; padding: 0; list-style: none; }
 .progress li {

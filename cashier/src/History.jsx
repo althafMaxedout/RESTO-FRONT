@@ -32,17 +32,20 @@ export function History({ data, actions, recentHistory, compact }) {
   </div>;
 }
 
-function HistorySearch({ request, zone, load, number, setNumber, empty }) {
+function HistorySearch({ request, zone, load, term, setTerm, empty }) {
   const { query } = request;
   const [expanded, toggle] = useState(false);
   const input = useRef(null);
   const filters = new URLSearchParams(query);
   const bill = filters.get("bill");
+  const food = filters.get("search");
   const status = filters.get("status") || "all";
   filters.delete("bill");
+  filters.delete("search");
   if (status === "all") filters.delete("status");
   const summary = [
     bill && "Bill #" + bill,
+    food && "Food: " + food,
     filters.has("table") && "Table " + filters.get("table"),
     filters.has("seat") && "Seat " + filters.get("seat"),
     status !== "all" && historyStatuses.find(([key]) => key === status)?.[1],
@@ -51,13 +54,16 @@ function HistorySearch({ request, zone, load, number, setNumber, empty }) {
     filters.has("end") && "To " + filters.get("end"),
   ].filter(Boolean).join(" · ");
   function apply(params) {
-    if (number) params.set("bill",number);
-    else params.delete("bill");
+    const value = term.trim();
+    params.delete("bill");
+    params.delete("search");
+    if (/^#?[0-9]{1,18}$/.test(value)) params.set("bill",value.replace(/^#/,""));
+    else if (value) params.set("search",value);
     load({ query:params.toString(), page:1 });
     toggle(false);
   }
   function reset() {
-    setNumber("");
+    setTerm("");
     toggle(false);
     load({ ...firstHistoryPage });
   }
@@ -68,9 +74,8 @@ function HistorySearch({ request, zone, load, number, setNumber, empty }) {
     }}>
       <label className="bill-search">
         <Search aria-hidden="true"/>
-        <input type="search" name="bill" aria-label="Bill number" placeholder="Bill number"
-          ref={input} value={number} onChange={e => setNumber(e.target.value)}
-          inputMode="numeric" pattern="[0-9]*[1-9][0-9]*" title="Enter a positive bill number"/>
+        <input type="search" name="bill" aria-label="Bill number or food" placeholder="Bill number or food"
+          ref={input} value={term} maxLength={120} onChange={e => setTerm(e.target.value)}/>
       </label>
       <button type="button" aria-haspopup="dialog" aria-expanded={expanded} aria-label="Filters"
         onClick={() => { if (input.current.reportValidity()) toggle(true); }}>
@@ -185,7 +190,7 @@ function ReceiptDetails({ bill, data, actions, beforePrint, onRefund }) {
 function Ledger({ data, actions, recentHistory, compact }) {
   const [request, load] = useState(firstHistoryPage);
   const [result, setResult] = useState(null);
-  const [number, setNumber] = useState("");
+  const [term, setTerm] = useState("");
   const [billId, selectBill] = useState(null);
   const [detail, setDetail] = useState(null);
   const listRef = useRef(null);
@@ -243,7 +248,7 @@ function Ledger({ data, actions, recentHistory, compact }) {
         </span>
       </header>
       <HistorySearch request={request} zone={data.restaurant.time_zone} load={change}
-        number={number} setNumber={setNumber} empty={empty}/>
+        term={term} setTerm={setTerm} empty={empty}/>
       {error && <p className="alert" role="alert">{error.message}</p>}
       <div className="history-column-labels" aria-hidden="true">
         {["Bill","Table / seat","Date & time","Method","Status","Amount"].map(label => <span key={label}>{label}</span>)}

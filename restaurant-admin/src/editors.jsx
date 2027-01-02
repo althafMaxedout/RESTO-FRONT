@@ -14,25 +14,34 @@ const cashierPermissions = [
   ["can_view_totals", "View personal daily totals and restaurant payment log", true],
 ];
 
-export function cashierEditor(cashier) {
+export function cashierEditor(account) {
+  return staffEditor(account, "cashier", cashierPermissions);
+}
+
+export function waiterEditor(account) {
+  return staffEditor(account, "waiter", []);
+}
+
+function staffEditor(account, role, permissions) {
+  const label = role === "cashier" ? "Cashier" : "Waiter";
   return {
-    title: cashier ? "Edit cashier" : "Add cashier",
-    submit: cashier ? "Save cashier" : "Add cashier",
+    title: (account ? "Edit " : "Add ") + role,
+    submit: (account ? "Save " : "Add ") + role,
     fields: <>
-      <Field label="Username" name="username" autoComplete="off" required maxLength={150} defaultValue={cashier?.username} />
-      <Field label="Sign-in email (optional)" name="email" type="email" autoComplete="off" maxLength={254} defaultValue={cashier?.email} />
-      <Field label={cashier ? "New password (optional)" : "Password"} name="password" type="password" autoComplete="new-password" required={!cashier} minLength={8} maxLength={256} />
-      <Field label="First name" name="first_name" maxLength={150} defaultValue={cashier?.first_name} />
-      <Field label="Last name" name="last_name" maxLength={150} defaultValue={cashier?.last_name} />
-      <fieldset className="wide"><legend>Point of sale permissions</legend>
-        {cashierPermissions.map(([key, label, enabled]) => <Field key={key} label={label} name={key}
-          type="checkbox" defaultChecked={cashier?.[key] ?? enabled} />)}
+      <Field label="Username" name="username" autoComplete="off" required maxLength={150} defaultValue={account?.username} />
+      <Field label="Sign-in email (optional)" name="email" type="email" autoComplete="off" maxLength={254} defaultValue={account?.email} />
+      <Field label={account ? "New password (optional)" : "Password"} name="password" type="password" autoComplete="new-password" required={!account} minLength={8} maxLength={256} />
+      <Field label="First name" name="first_name" maxLength={150} defaultValue={account?.first_name} />
+      <Field label="Last name" name="last_name" maxLength={150} defaultValue={account?.last_name} />
+      {permissions.length > 0 && <fieldset className="wide"><legend>Point of sale permissions</legend>
+        {permissions.map(([key, label, enabled]) => <Field key={key} label={label} name={key}
+          type="checkbox" defaultChecked={account?.[key] ?? enabled} />)}
         <small>Live orders always show the table and seat for each bill. Turning off Tables &amp; seats hides occupancy and prevents transfers.</small>
-      </fieldset>
-      <Field label="Allow this cashier to sign in" name="is_active" type="checkbox" defaultChecked={cashier?.is_active ?? true} />
+      </fieldset>}
+      <Field label={"Allow this " + role + " to sign in"} name="is_active" type="checkbox" defaultChecked={account?.is_active ?? true} />
     </>,
-    path: cashier ? `cashiers/${cashier.id}/` : "cashiers/",
-    method: cashier ? "PATCH" : "POST",
+    path: role + "s/" + (account ? account.id + "/" : ""),
+    method: account ? "PATCH" : "POST",
     payload: form => {
       const data = {
         username: form.get("username"),
@@ -40,13 +49,13 @@ export function cashierEditor(cashier) {
         first_name: form.get("first_name"),
         last_name: form.get("last_name"),
         is_active: form.has("is_active"),
-        ...Object.fromEntries(cashierPermissions.map(([key]) => [key, form.has(key)])),
+        ...Object.fromEntries(permissions.map(([key]) => [key, form.has(key)])),
       };
       const password = form.get("password");
       if (password) data.password = password;
       return data;
     },
-    success: cashier ? "Cashier account saved." : "Cashier account created.",
+    success: label + (account ? " account saved." : " account created."),
   };
 }
 

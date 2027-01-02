@@ -296,7 +296,7 @@ try {
       await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Cashier account");
 
       await btn("History").click();
-      const fieldColors = await page.getByRole("searchbox",{name:"Bill number"}).evaluate(el => {
+      const fieldColors = await page.getByRole("searchbox",{name:"Bill number or food"}).evaluate(el => {
         const { backgroundColor, color } = getComputedStyle(el);
         return [backgroundColor,color];
       });
@@ -330,7 +330,9 @@ try {
       const tableOne = mobileBills.getByRole("region",{name:"Table 01",exact:true});
       const tableHeader = tableOne.locator(".mobile-table-heading");
       await tableHeader.getByText("200",{exact:false}).waitFor();
-      const billSearch = mobileBills.getByRole("searchbox",{name:"Search table or seat"});
+      const billSearch = mobileBills.getByRole("searchbox",{name:"Search table, seat or food"});
+      await billSearch.fill("Coffee");
+      assert.equal(await mobileBills.locator(".mobile-table-bill").count(),3);
       await billSearch.fill("seat 02");
       assert.equal(await mobileBills.locator(".mobile-table-bill").count(),1);
       await tableOne.getByRole("button",{name:/Seat 02.*Served/}).click();
@@ -397,7 +399,9 @@ try {
     await filters.selectOption("Payable");
     assert.equal(await page.locator(".ticket").count(), 2);
     await filters.selectOption("All");
-    const search = page.getByRole("searchbox",{name:"Search orders"});
+    const search = page.getByRole("searchbox",{name:"Search orders or food"});
+    await search.fill("Coffee");
+    assert.equal(await page.locator(".ticket").count(),3);
     await search.fill("Table 02");
     await search.press("Control+a");
     assert.deepEqual(await search.evaluate(input => [input.selectionStart,input.selectionEnd]),[0,8]);
@@ -505,6 +509,17 @@ try {
       historyResponse.resolve();
       await loaded();
       await page.unroute(closedBillsPath);
+      const foodSearch = page.getByRole("searchbox",{name:"Bill number or food"});
+      const foodRequest = page.waitForRequest(request => {
+        const url = new URL(request.url());
+        return closedBillsPath(url) && url.searchParams.get("search") === "Coffee";
+      });
+      await foodSearch.fill("Coffee");
+      await btn("Search").click();
+      await foodRequest;
+      await loaded();
+      await btn("Clear search").click();
+      await loaded();
       const initialControls = await controls();
       await btn("Filters").click();
       const fields = page.locator("#history-filters");

@@ -6,7 +6,8 @@
     "main-admin",
     "restaurant-admin",
     "cashier",
-    "customer"
+    "customer",
+    "waiter"
   ],
   "scripts": {
     "dev:main-admin": "npm run dev --workspace main-admin",
@@ -14,6 +15,7 @@
     "dev:cashier": "npm run dev --workspace cashier",
     "dev:customer": "npm run dev --workspace customer",
     "build": "npm run build --workspaces --if-present",
-    "test": "node --test shared/api.test.js && npm run test --workspaces --if-present"
+    "test": "node --test shared/api.test.js && npm run test --workspaces --if-present",
+    "dev:waiter": "npm run dev --workspace waiter"
   }
 }

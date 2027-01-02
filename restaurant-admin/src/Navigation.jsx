@@ -10,12 +10,12 @@ import { Button, fullName, Pill } from "./ui.jsx";
 import { Dialog } from "./dialogs.jsx";
 
 const icons = {
-  overview: LayoutDashboard, products: Utensils, cashiers: Users, tables: QrCode,
+  overview: LayoutDashboard, products: Utensils, cashiers: Users, waiters: Users, tables: QrCode,
   sales: ChartColumn, settings: Settings, orders: ClipboardList, categories: Layers, addons: Sliders, appearance: Palette,
 };
 
 const tabs = { overview: "Overview", orders: "Orders", tables: "Tables", products: "Menu" };
-const createPages = ["products", "cashiers", "tables"];
+const createPages = ["products", "cashiers", "waiters", "tables"];
 
 function NavLink({ route, active, label, onClick }) {
   const Icon = icons[route];
@@ -100,7 +100,7 @@ export function Navigation({ route, restaurant, user, logout, signingOut, edit, 
       <Brand name={restaurant.name} logo={restaurant.appearance?.logo} />
       <nav id="navigation" aria-label="Admin navigation">
         {Object.entries({ Dashboard: ["overview"], Operations: ["orders", "tables"],
-          "Menu management": ["products", "categories", "addons", "appearance"], Management: ["cashiers"],
+          "Menu management": ["products", "categories", "addons", "appearance"], Management: ["cashiers", "waiters"],
           Business: ["sales"], Administration: ["settings"] }).map(([group, keys]) =>
           <details key={group} open><summary>{group}</summary>
             {keys.map(key => <NavLink key={key} route={key} active={route === key} />)}

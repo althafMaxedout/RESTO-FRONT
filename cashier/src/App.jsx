@@ -298,7 +298,7 @@ function Register({ user, signOut, appearance }) {
     {inbox && <Modal title="Notifications" close={() => toggle(false)} busy={false}>
       {!sync.notifications.length ? <p>No open order notifications.</p> : <>
         {sync.notifications.map(e => <button key={e.id} onClick={() => go(compact ? "Orders" : "Billing",e.order_id)}>
-          {e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
+          {e.action === "bill_requested" ? "Bill requested" : e.action.replaceAll("_"," ")} · {seatLabel(e)} · #{e.order_id}</button>)}
         <button onClick={sync.clear}>Mark all read</button></>}
     </Modal>}
     {actions.receipt && <Receipt receipt={actions.receipt} width={width} close={() => actions.preview(null)}/>}

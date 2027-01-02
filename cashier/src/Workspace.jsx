@@ -100,7 +100,7 @@ export function Details({ order, data, actions, openOrders = null, paymentMessag
     <div className="bill-title">
       <div className="location">
         <h2>{tableSeat(order)}</h2>
-        <small>Order #{order.id}{order.waiter && " · " + order.waiter}</small>
+        <small>Order #{order.id}{order.waiter && " · " + order.waiter}{order.bill_requested_at && " · Bill requested"}</small>
       </div>
       {canAdd && <button className="add-items" aria-label="Add items" title="Add items"
         disabled={actions.busy || !!actions.pending.length} onClick={() => add(true)}><Plus size={19}/></button>}
@@ -138,7 +138,8 @@ export function LiveOrders({ data, selected, select, actions, compact, mobileBil
   const [sheet, showSheet] = useState(false);
   const [billToCollect, collectBill] = useState(null);
   const orders = [...data.orders].sort((a,b) =>
-    Number(submitted(b)) - Number(submitted(a)) || b.rounds.at(-1)?.id - a.rounds.at(-1)?.id);
+    Number(submitted(b)) - Number(submitted(a)) ||
+    Number(Boolean(b.bill_requested_at)) - Number(Boolean(a.bill_requested_at)) || b.rounds.at(-1)?.id - a.rounds.at(-1)?.id);
   // A new incoming order or a search must not change the bill being collected.
   const current = orders.find(o => o.id === selected) ?? (mobileBilling ? orders.find(payable) : null) ?? orders[0];
   const id = current?.id ?? null;

@@ -27,7 +27,7 @@ async function readNotifications(after, through, signal) {
   const incoming = [];
   while (after < through) {
     const page = await client.request("events/?after=" + after, { signal });
-    incoming.push(...page.results.filter(event => ["order_opened", "items_added", "transferred"].includes(event.action)));
+    incoming.push(...page.results.filter(event => ["order_opened", "items_added", "transferred", "bill_requested"].includes(event.action)));
     after = page.next_after;
     if (!page.has_more) break;
   }

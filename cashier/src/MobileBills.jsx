@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Check, ChevronDown, LockKeyhole } from "lucide-react";
 import { ItemPhoto, TableIcon, useBillMoney } from "./BillUI.jsx";
-import { SearchField, orderQueueStage } from "./OrderQueue.jsx";
+import { SearchField, orderQueueStage, matchesOrder } from "./OrderQueue.jsx";
 import { payable } from "./register.js";
 import { minor } from "./money.js";
 import "./mobile-bills.css";
@@ -17,10 +17,7 @@ function groupBills(orders, query) {
     group.orders.push(order);
   }
   return [...tables.values()].sort((a,b) => a.table - b.table).flatMap(group => {
-    const seats = group.orders.filter(order => [order.id, "#" + order.id,
-      "table " + group.table, "table " + padded(group.table),
-      "seat " + order.seat_number, "seat " + padded(order.seat_number),
-    ].join(" ").includes(query)).sort((a,b) => a.seat_number - b.seat_number);
+    const seats = group.orders.filter(order => matchesOrder(order, query)).sort((a,b) => a.seat_number - b.seat_number);
     return seats.length ? [{ ...group, seats }] : [];
   });
 }
@@ -33,7 +30,7 @@ function SeatBill({ order, selected, choose, money }) {
       <span className="mobile-seat-mark" aria-hidden="true">{selected && <Check size={14}/>}</span>
       <strong>Seat {padded(order.seat_number)}</strong>
       <span className="mobile-seat-status">
-        <span className={"tag " + tone}>{status}</span>
+        <span className={"tag " + tone}>{order.bill_requested_at ? "Bill requested" : status}</span>
         {!payable(order) && <LockKeyhole size={13} aria-label="Payment locked"/>}
       </span>
       <strong className="mobile-bill-amount">{money(order.outstanding)}</strong>
@@ -68,7 +65,7 @@ export function MobileBills({ orders, current, choose, currency, canCollect, blo
           <span className="mobile-table-count">{groups.length} {groups.length === 1 ? "table" : "tables"}</span>
         </div>
         <SearchField value={search} onChange={value => { setSearch(value); expand(undefined); }}
-          placeholder="Search table or seat"/>
+          placeholder="Search table, seat or food"/>
       </header>
       {groups.map(group => {
         const open = activeTable === group.table;
@@ -78,7 +75,8 @@ export function MobileBills({ orders, current, choose, currency, canCollect, blo
             onClick={() => expand(open ? null : group.table)}>
             <TableIcon aria-hidden="true"/>
             <span className="mobile-table-label"><strong>{label}</strong>
-              {!open && <small>{group.orders.length} {group.orders.length === 1 ? "seat" : "seats"}</small>}
+              {!open && group.orders.some(order => order.bill_requested_at) && <small>Bill requested</small>}
+              {!open && !group.orders.some(order => order.bill_requested_at) && <small>{group.orders.length} {group.orders.length === 1 ? "seat" : "seats"}</small>}
             </span>
             <strong className="mobile-bill-amount">{money(group.total / 100)}</strong>
             <ChevronDown className="mobile-table-chevron" aria-hidden="true"/>
