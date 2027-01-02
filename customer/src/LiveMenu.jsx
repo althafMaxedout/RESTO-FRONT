@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./shared.jsx";
 import FullscreenButton from "./FullscreenButton.jsx";
 import InstallMenu from "./InstallMenu.jsx";
@@ -8,7 +8,7 @@ import { loadFeedback, newVisitId } from "./feedback.js";
 import { resolveSeat } from "./seat.js";
 import { basket, cartLine, catalog, indexProducts } from "./menu.js";
 import MenuList, { EmptyState, MenuSkeleton } from "./MenuList.jsx";
-import { RestaurantHeader, Navigation, CartBar, Cart, Orders } from "./Visit.jsx";
+import { RestaurantHeader, Navigation, CartHeader, Cart, Orders } from "./Visit.jsx";
 import "./live.css";
 import "./catalog.css";
 
@@ -21,7 +21,6 @@ function getDishes(location, visitId, coordinates) {
 export default function LiveMenu({ location, onScan, installed, onRefreshLocation }) {
   const key = "restaurant-visit-" + location.code;
   const scrollArea = useRef(null);
-  const addedDish = useRef(null);
   const [tab, setTab] = useState("menu");
   const [visit, setVisit] = useState(() => loadVisit(key));
   const [menu, setMenu] = useState(null);
@@ -37,7 +36,10 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
   const activeBill = bill?.status === "open";
   const closed = !!bill && !activeBill;
   const accepting = (activeBill ? location.additional : location.accepting) !== false;
-  const items = useMemo(() => catalog(menu || []), [menu]);
+  const items = useMemo(() => catalog(menu || []).map((product, index) => ({
+    ...product, tone: index % 2 ? "blue" : "green",
+  })), [menu]);
+  const favorites = Array.isArray(visit.favorites) ? visit.favorites : [];
   const productsById = useMemo(() => indexProducts(items), [items]);
   const cart = useMemo(() => basket(productsById, visit, location.maxQuantity), [productsById, visit, location.maxQuantity]);
 
@@ -88,6 +90,11 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
     scrollArea.current.scrollTop = 0;
   }
 
+  function toggleFavorite(id) {
+    const next = favorites.includes(id) ? favorites.filter(value => value !== id) : [...favorites, id];
+    updateVisit({ ...visit, favorites: next });
+  }
+
   async function loadMenu() {
     if (busy) return;
     setBusy(true);
@@ -113,7 +120,7 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
     }
   }
 
-  const quantity = useCallback((id, delta, instructions = visit.note) => {
+  const quantity = useCallback((id, delta) => {
     if (busy || visit.pending || closed) return;
     const productId = id.split(":")[0];
     const count = cart.counts.get(productId) || 0;
@@ -127,11 +134,10 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
       const line = cartLine(productsById.get(productId), id);
       if (!line?.valid) return;
       prices[id] ??= line.price;
-      addedDish.current = tab === "menu" ? productId : null;
     }
     setError("");
-    updateVisit({ ...visit, cart: next, prices, note: instructions });
-  }, [visit, busy, closed, cart, location.maxQuantity, accepting, productsById, tab, updateVisit]);
+    updateVisit({ ...visit, cart: next, prices });
+  }, [visit, busy, closed, cart, location.maxQuantity, accepting, productsById, updateVisit]);
 
   function review() {
     const prices = Object.fromEntries(cart.entries.map(({ key, line }) => [key, line.price]));
@@ -183,16 +189,9 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
     }
   }
 
-  const viewCart = tab === "menu" && !closed && cart.count > 0 && !!menu;
-  useLayoutEffect(() => {
-    if (!viewCart || !addedDish.current) return;
-    const card = scrollArea.current.querySelector('[data-dish="' + CSS.escape(addedDish.current) + '"]');
-    card?.querySelector(".dish-action")?.scrollIntoView({ block: "nearest" });
-    addedDish.current = null;
-  }, [viewCart, cart.count]);
-
-  const browse = <button className="text-action" disabled={busy} onClick={() => showTab("menu")}>
-    {tab === "cart" && cart.count ? <><Icon name="plus" />Add more</> : activeBill ? "Order more items" : "Browse menu"}
+  const cartCount = closed ? 0 : cart.count;
+  const browse = <button className={tab === "cart" ? "add-more" : "text-action"} disabled={busy} onClick={() => showTab("menu")}>
+    {tab === "cart" && cart.count ? <><Icon name="plus" />Add more dishes</> : activeBill ? "Order more items" : "Browse menu"}
   </button>;
   const prompt = !accepting ? "Ordering is paused" : location.requiresLocation ? "Confirm your location" : "Open the menu";
   const retry = <button className="text-action" disabled={busy || opening} onClick={loadMenu}>
@@ -202,11 +201,12 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
     <Icon name="receipt" />Order #{bill?.id} · {bill?.status === "paid" ? "Paid" : "Cancelled"}<span>View order →</span>
   </button>;
   return <>
-    <RestaurantHeader location={location} accepting={accepting} onScan={onScan}
-      onOrders={() => showTab("order")} activeBill={activeBill} disabled={busy} />
+    {tab === "cart" ? <CartHeader location={location} back={() => showTab("menu")} disabled={busy} /> :
+      <RestaurantHeader location={location} viewCart={() => showTab("cart")} count={cartCount} disabled={busy} />}
     <div className="menu-scroll" ref={scrollArea}>
-      <main className={"menu-frame " + (tab === "menu" ? "menu-page" : "visit-page")}>
-        {tab !== "menu" && <h2 className="page-title">{{ cart: "Your cart", order: "My orders", more: "More" }[tab]}</h2>}
+      <main className={"menu-frame " + tab + "-page"}>
+        {tab === "order" && <h2 className="page-title">Orders</h2>}
+        {tab === "more" && <h2 className="page-title">More</h2>}
         {error && (tab === "cart" || tab === "menu") && <div className="warning" role="alert">
           {error}{tab === "cart" && !visit.pending && retry}
         </div>}
@@ -220,7 +220,8 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
             <button className="text-action" onClick={onScan}><Icon name="scan" />Scan table QR</button>
           </EmptyState>)}
         {menu && <section hidden={tab !== "menu"} aria-label="Menu items">
-          <MenuList items={items} key={visit.id} location={location} scrollArea={scrollArea} cart={cart} note={visit.note}
+          <MenuList items={items} key={visit.id} location={location} scrollArea={scrollArea} cart={cart}
+            favorites={favorites} toggleFavorite={toggleFavorite}
             disabled={busy || !!visit.pending || closed || !accepting} quantity={quantity}
             refresh={loadMenu} refreshing={busy || !!visit.pending} />
         </section>}
@@ -248,7 +249,6 @@ export default function LiveMenu({ location, onScan, installed, onRefreshLocatio
         {feedbackOpen && <FeedbackPanel location={location} feedback={feedback} onSaved={setFeedback} onClose={() => setFeedbackOpen(false)} />}
       </main>
     </div>
-    {viewCart && <CartBar cart={cart} view={() => showTab("cart")} />}
-    <Navigation tab={tab} showTab={showTab} count={closed ? 0 : cart.count} activeBill={activeBill} disabled={busy} />
+    {tab !== "cart" && <Navigation tab={tab} showTab={showTab} count={cartCount} activeBill={activeBill} disabled={busy} />}
   </>;
 }

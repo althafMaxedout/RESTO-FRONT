@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Icon, Seat } from './shared.jsx'
 
-export function Panel({ title, location, onClose, children, actions }) {
+export function Panel({ title, location, onClose, children, actions, dish, favorite, toggleFavorite }) {
   const ref = useRef(null)
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -28,11 +28,18 @@ export function Panel({ title, location, onClose, children, actions }) {
   }
 
   return (
-    <dialog ref={ref} aria-labelledby="panel-title" onCancel={dismiss} onClick={clickBackdrop}>
-      <div className="panel-head">
+    <dialog ref={ref} className={dish ? 'dish-panel' : undefined} data-tone={dish?.tone}
+      aria-labelledby="panel-title" onCancel={dismiss} onClick={clickBackdrop}>
+      {dish ? <div className="page-bar">
+        <button className="round-action" aria-label="Back to menu" onClick={dismiss}><Icon name="back" /></button>
+        <h2 id="panel-title">{title}</h2>
+        <button className="round-action favorite" aria-label="Favorite" aria-pressed={favorite} onClick={toggleFavorite}>
+          <Icon name="heart" />
+        </button>
+      </div> : <div className="panel-head">
         <div><h2 id="panel-title">{title}</h2><Seat location={location} /></div>
         <button className="dismiss" aria-label="Close" onClick={dismiss}><Icon name="close" /></button>
-      </div>
+      </div>}
       <div id="panel-content">{children}</div>
       <div id="panel-actions">{actions}</div>
     </dialog>

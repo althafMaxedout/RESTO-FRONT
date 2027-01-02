@@ -33,8 +33,8 @@ export function Stepper({ name, value, change, max, min = 0, disabled = false })
 }
 
 export function OrderNote({ value, change, disabled = false }) {
-  return <label className="order-note">Special instructions <span>for this round</span>
-    <textarea rows={2} maxLength={500} placeholder="Add a note for the restaurant" disabled={disabled}
+  return <label className="order-note">Kitchen notes
+    <textarea rows={1} maxLength={500} placeholder="Any special requests?" disabled={disabled}
       value={value} onChange={e => change(e.target.value)} />
   </label>;
 }
@@ -55,7 +55,7 @@ function AddOnGroup({ group, extras, select }) {
   }
   return <fieldset>
     <legend>{group.name}</legend>
-    <p>{rule} · {min ? "Required" : "Optional"}</p>
+    {(min > 0 || group.maximum < group.options.length) && <p>{rule} · {min ? "Required" : "Optional"}</p>}
     {group.options.map(option => {
       const n = extras[option.id] || 0;
       return <div key={option.id} className="option-row">
@@ -63,7 +63,7 @@ function AddOnGroup({ group, extras, select }) {
           <input type={single && min ? "radio" : "checkbox"} name={"group-" + group.id}
             checked={!!n} disabled={!single && !n && count >= group.maximum}
             onChange={e => update(option.id, Number(e.target.checked))} />
-          {option.name}<span>+{money(option.price)}</span>
+          {option.name}<span>{Number(option.price) ? "+" + money(option.price) : "Free"}</span>
         </label>
         {group.allow_quantity && !!n && <Stepper name={option.name} value={n} max={99}
           change={delta => update(option.id, n + delta)} />}
@@ -72,13 +72,12 @@ function AddOnGroup({ group, extras, select }) {
   </fieldset>;
 }
 
-export function ProductDetails({ product, location, remaining, onClose, add, disabled, note }) {
+export function ProductDetails({ product, remaining, onClose, add, disabled, favorite, toggleFavorite }) {
   const money = useMoney();
   const { name, diet, image_url, description, variants, groups, available, spice, serving, allergens, prep_minutes } = product;
   const [variant, selectVariant] = useState(variants.find(v => v.is_default)?.id ?? variants[0]?.id);
   const [extras, setExtras] = useState({});
   const [quantity, setQuantity] = useState(1);
-  const [instructions, setInstructions] = useState(note);
   const key = selectionKey(product, variant, extras);
   const line = cartLine(product, key);
   const total = (line?.price ?? product.startPrice) * quantity / 100;
@@ -87,26 +86,30 @@ export function ProductDetails({ product, location, remaining, onClose, add, dis
   const actions = blocked ? <strong>{blocked}</strong> : <>
     <div className="sheet-checkout">
       <Stepper value={quantity} name={name} min={1} max={remaining} change={delta => setQuantity(quantity + delta)} />
-      <button className="checkout" disabled={!line?.valid} onClick={() => add(key, quantity, instructions)}>
-        Add to cart <span aria-live="polite">{money(total)}</span>
+      <button className="checkout" disabled={!line?.valid} onClick={() => add(key, quantity)}>
+        Add to cart <span aria-live="polite">· {money(total)}</span>
       </button>
     </div>
     {!line?.valid && <p role="status">Check the required options before adding this dish.</p>}
   </>;
 
-  return <Panel title={name} location={location} onClose={onClose} actions={actions}>
+  return <Panel title="Dish details" dish={product} favorite={favorite} toggleFavorite={toggleFavorite}
+    onClose={onClose} actions={actions}>
+    <div className="dish-hero">
+      <DishImage src={image_url} priority fallback="bowl" />
+    </div>
     <div className="detail">
-      <DishImage src={image_url} priority />
-      <div className="detail-summary">
-        <Diet diet={diet} />
-        {prep_minutes && <span className="prep"><Icon name="clock" />{prep_minutes} min</span>}
-        <strong>{money((line?.price ?? product.startPrice) / 100)}</strong>
-      </div>
+      <h3>{name}</h3>
+      <strong className="detail-price">{money((line?.price ?? product.startPrice) / 100)}</strong>
       {description && <p>{description}</p>}
+      {(diet || prep_minutes) && <div className="detail-summary">
+        <Diet diet={diet} />
+        {!!prep_minutes && <span className="prep"><Icon name="clock" />{prep_minutes} min</span>}
+      </div>}
       {serving && <p><b>Serving</b> {serving}</p>}
       {spice && <p><b>Spice level</b> {spice}</p>}
       {allergens && <p><b>Allergens</b> {allergens}</p>}
-      {available && !blocked && <>
+      {!blocked && <>
         {!!variants.length && <fieldset>
           <legend>Choose a portion</legend>
           {variants.map(v => <label key={v.id}>
@@ -115,7 +118,6 @@ export function ProductDetails({ product, location, remaining, onClose, add, dis
           </label>)}
         </fieldset>}
         {groups.map(group => <AddOnGroup group={group} key={group.id} extras={extras} select={setExtras} />)}
-        {location.instructions !== false && <OrderNote value={instructions} change={setInstructions} />}
       </>}
     </div>
   </Panel>;

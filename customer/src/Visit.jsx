@@ -4,59 +4,54 @@ import { Icon, Seat } from "./shared.jsx";
 import { DishImage, OrderNote, Stepper } from "./Choices.jsx";
 import { EmptyState } from "./MenuList.jsx";
 
-export function RestaurantHeader({ location, accepting, onScan, onOrders, activeBill, disabled }) {
+export function RestaurantHeader({ location, viewCart, count, disabled }) {
   const logo = imagePath(location.appearance?.logo);
   return <header className="restaurant-header">
     <div className="menu-frame">
       <div className="restaurant-logo">
-        <Icon name="cloche" />
+        <Icon name="bowl" />
         {logo && <img src={logo} key={logo} alt="" onError={e => { e.currentTarget.hidden = true; }} />}
       </div>
       <div className="identity-copy">
-        <div className="seat-info">
-          <Seat location={location} />
-          <span className="availability" data-open={accepting}>{accepting ? "Open for orders" : "Ordering paused"}</span>
-        </div>
         <h1>{location.restaurant}</h1>
+        <Seat location={location} />
       </div>
-      <div className="header-actions">
-        <button className="round-action" onClick={onScan} disabled={disabled} aria-label="Scan table QR"><Icon name="scan" /></button>
-        <button className="round-action" onClick={onOrders} disabled={disabled}
-          aria-label={activeBill ? "View orders, open order" : "View orders"}>
-          <Icon name="receipt" />{activeBill && <i className="header-order-dot" aria-hidden="true" />}
-        </button>
+      <button className="round-action" onClick={viewCart} disabled={disabled} aria-label="View cart">
+        <Icon name="bag" />
+        {count > 0 && <b className="cart-count">{count}</b>}
+      </button>
+    </div>
+  </header>;
+}
+
+export function CartHeader({ location, back, disabled }) {
+  return <header className="cart-header">
+    <div className="menu-frame">
+      <div className="page-bar">
+        <button className="round-action" onClick={back} disabled={disabled} aria-label="Back to menu"><Icon name="back" /></button>
+        <h1>Your cart</h1>
       </div>
+      <div className="cart-seat"><Icon name="dining" /><Seat location={location} /></div>
     </div>
   </header>;
 }
 
 export function Navigation({ tab, showTab, count, activeBill, disabled }) {
   const tabs = [
-    ["menu", "cloche", "Menu"], ["cart", "bag", "Cart"],
-    ["order", "receipt", "My orders"], ["more", "more", "More"],
+    ["menu", "dishes", "Menu"], ["cart", "cart", "Cart"],
+    ["order", "receipt", "Orders"], ["more", "more", "More"],
   ];
   return <nav className="menu-nav" aria-label="Customer navigation">
     <div>{tabs.map(([key, icon, label]) => (
       <button key={key} disabled={disabled} aria-current={tab === key ? "page" : undefined} onClick={() => showTab(key)}>
         <span className="nav-icon"><Icon name={icon} />
-          {key === "cart" && count > 0 && <b>{count}</b>}
+          {key === "cart" && count > 0 && <b className="cart-count" aria-live="polite">{count}</b>}
           {key === "order" && activeBill && <i><span className="sr-only">Open</span></i>}
         </span>
-        <span className="nav-label">{label}</span>
+        {label}
       </button>
     ))}</div>
   </nav>;
-}
-
-export function CartBar({ cart, view }) {
-  const money = useMoney();
-  return <div className="basket-dock">
-    <button onClick={view}>
-      <Icon name="bag" />
-      <span aria-live="polite">{cart.count} {cart.count === 1 ? "item" : "items"} · {cart.invalid ? "Review" : money(cart.subtotal / 100)}</span>
-      <strong>View cart</strong><Icon name="arrow" />
-    </button>
-  </div>;
 }
 
 export function Cart({ cart, visit, location, updateNote, quantity, busy, accepting, activeBill, browse, submit, review }) {
@@ -66,51 +61,46 @@ export function Cart({ cart, visit, location, updateNote, quantity, busy, accept
   const label = busy ? "Sending…" : visit.pending ? "Retry order" : changed ? "Accept new prices" :
     activeBill ? "Add to order" : "Place order";
   if (!entries.length && !visit.pending) return <EmptyState icon="bag" title="Your cart is empty">
-    <p>Add dishes from the menu to get started.</p>{browse}
+    {browse}
   </EmptyState>;
   return <>
-    <section className="surface">
-      <div className="line"><h2>Your items</h2>{browse}</div>
+    <section className="cart-items" aria-label="Your items">
       {entries.map(({ key, quantity: n, product, line, changed }) => {
         const name = product?.name || "Unavailable item";
         const remaining = (location.maxQuantity ?? 99) - counts.get(String(product?.id));
-        return <div className="cart-item" key={key}>
-          <DishImage src={product?.image_url} />
+        return <div className="cart-item" data-tone={product?.tone} key={key}>
+          <DishImage src={product?.image_url} fallback="bowl" />
           <div className="cart-copy">
             <h3>{name}</h3>
             {line?.valid ? <>
               {line.options.length > 0 && <p>{line.options.join(" · ")}</p>}
-              <p>{money(line.price / 100)} each</p>
-              {changed && <strong>Price updated</strong>}
+              <strong>{money(line.price * n / 100)}</strong>
+              {changed && <p>Price updated</p>}
               {remaining < 0 && <p className="warning">Limit of {location.maxQuantity} per round</p>}
-            </> : <p className="warning">Unavailable. Remove this selection.</p>}
+            </> : <p className="warning">Unavailable</p>}
+          </div>
+          {line?.valid ? <Stepper name={name} value={n} max={accepting ? n + remaining : n}
+            disabled={disabled} change={delta => quantity(key, delta)} /> :
             <button className="remove-item" disabled={disabled} aria-label={"Remove " + name}
-              onClick={() => quantity(key, -n)}>Remove</button>
-          </div>
-          <div className="cart-side">
-            <Stepper name={name} value={n} max={line?.valid ? n + remaining : n}
-              disabled={disabled} change={delta => quantity(key, delta)} />
-            {line?.valid && <strong>{money(line.price * n / 100)}</strong>}
-          </div>
+              onClick={() => quantity(key, -n)}>Remove</button>}
         </div>;
       })}
-      {location.instructions !== false && <OrderNote value={visit.note} disabled={disabled} change={updateNote} />}
     </section>
-    <section className="surface bill-summary">
-      <h2>Bill summary</h2>
+    {browse}
+    {location.instructions !== false && <OrderNote value={visit.note} disabled={disabled} change={updateNote} />}
+    <section className="bill-summary" aria-label="Order total">
       {invalid ? <p role="alert">Check the unavailable items and quantity limits before ordering.</p> :
-        <>
-          <div className="line">Subtotal<span>{money(subtotal / 100)}</span></div>
-          <strong className="line">{activeBill ? "Round total" : "Total"}<span>{money(subtotal / 100)}</span></strong>
-        </>}
+        <strong className="line">{activeBill ? "Round total" : "Total"}<span>{money(subtotal / 100)}</span></strong>}
       {visit.pending && !busy && <p role="status">This round is unconfirmed. Retry to check it without ordering twice.</p>}
       {changed && !visit.pending && <p role="status">Prices have changed. Review the new total before placing your order.</p>}
       {!accepting && !visit.pending && <p>Ordering is paused.</p>}
+    </section>
+    <div className="cart-checkout">
       <button className="checkout" onClick={changed && !visit.pending ? review : submit}
         disabled={busy || (!visit.pending && (invalid || !accepting))}>
-        {label} {!invalid && !visit.pending && <span>{money(subtotal / 100)}</span>}
+        {label}{!invalid && !visit.pending && <span>· {money(subtotal / 100)}</span>}<Icon name="arrow" />
       </button>
-    </section>
+    </div>
   </>;
 }
 

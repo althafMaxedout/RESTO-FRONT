@@ -40,7 +40,7 @@ function VerifiedMenu({ code, onScan, onChoose }) {
     const previous = { icon: icon.href, tint: tint.content }
     document.title = (appearance?.title || 'Menu') + ' · ' + restaurant
     if (appearance?.logo) icon.href = imagePath(appearance.logo)
-    tint.content = menuStyle(appearance)['--paper']
+    tint.content = menuStyle(appearance)['--surface']
     return () => {
       document.title = title
       icon.href = previous.icon
@@ -51,7 +51,7 @@ function VerifiedMenu({ code, onScan, onChoose }) {
   if (location) {
     const { restaurant, table, seats, appearance } = location
     const expandOnChoice = seats && offerMobileFullscreen(installed)
-    return <div className="customer-menu" data-layout={appearance?.layout} data-theme={appearance?.theme} style={menuStyle(appearance)}>
+    return <div className="customer-menu" data-theme={appearance?.theme} style={menuStyle(appearance)}>
       {seats ? <main className="empty table-picker">
         {appearance?.logo && <img src={imagePath(appearance.logo)} alt="" width="80" height="80" />}
         <h1>{restaurant}</h1><p>Table {table} · Choose your seat</p>
@@ -61,7 +61,7 @@ function VerifiedMenu({ code, onScan, onChoose }) {
           onChoose({ code: s.code })
         }}>Seat {s.number}</button>)}</div>
         <button onClick={onScan}>Scan another QR</button>
-      </main> : <CurrencyProvider currency={location.currency}>
+      </main> : <CurrencyProvider currency={location.currency} hideWholeDecimals>
         <LiveMenu location={location} installed={installed} onScan={onScan}
           onRefreshLocation={location => setResult({ location })} />
       </CurrencyProvider>}

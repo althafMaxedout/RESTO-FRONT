@@ -1,10 +1,10 @@
 :root {
-  --forest: #134c39;
-  --leaf: #166045;
-  --ink: #202d27;
+  --forest: #0b0b0b;
+  --leaf: #141414;
+  --ink: #0b0b0b;
   --muted: #656b63;
-  --paper: #fffdf8;
-  --line: #e6e5dc;
+  --paper: #ffffff;
+  --line: #e3e3e3;
   font: 16px/1.4 "Segoe UI", system-ui, sans-serif;
   background: var(--paper);
   color: var(--ink);
@@ -66,7 +66,7 @@ header { padding-top: env(safe-area-inset-top, 0px) }
   color: var(--ink);
 }
 #root > .empty { max-width: 440px; margin: auto; padding: max(70px, 14dvh) 22px 20px; }
-#root > .empty button, .scanner .checkout { min-height: 50px; border-radius: 14px; width: 100%; font-size: 15px; }
+#root > .empty button, .scanner .checkout { min-height: 54px; border-radius: 32px; width: 100%; font-size: 16px; }
 #root > .empty button + button { margin-top: 0; background: transparent; color: var(--forest); }
 #root > :is(.scanner, .empty) h1 { font: 690 24px/1.2 "Geist Variable", system-ui, sans-serif; letter-spacing: -.035em; }
 .scanner .brand {
@@ -91,7 +91,7 @@ header { padding-top: env(safe-area-inset-top, 0px) }
   body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px) }
 }
 .top { height: 80px; gap: 24px }
-.brand, h1, h2 { font-family: Georgia, Cambria, "Times New Roman", serif; letter-spacing: -.045em; line-height: 1.08; color: #123e30 }
+.brand, h1, h2 { font-family: Georgia, Cambria, "Times New Roman", serif; letter-spacing: -.045em; line-height: 1.08; color: var(--ink) }
 .brand { margin-right: auto; font-size: 30px; font-weight: 700; gap: 12px }
 .brand svg { width: 44px }
 .location, .panel-head .seat { font-size: 15px; font-weight: 600; color: var(--forest) }
@@ -145,7 +145,7 @@ textarea { background: #fff; width: 100%; min-height: 72px; resize: vertical; pa
 .small { font-size: 14px; color: var(--muted) }
 
 @media (hover: hover) {
-  .checkout:not(:disabled):hover { background: #0c3929 }
+  .checkout:not(:disabled):hover { background: #232323 }
 }
 
 @media (max-width: 700px) {
