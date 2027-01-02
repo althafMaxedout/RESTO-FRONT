@@ -23,6 +23,24 @@ async function all(path, signal) {
   }
 }
 
+async function readNotifications(after, through, signal) {
+  const incoming = [];
+  while (after < through) {
+    const page = await client.request("events/?after=" + after, { signal });
+    incoming.push(...page.results.filter(event => ["order_opened", "items_added", "transferred"].includes(event.action)));
+    after = page.next_after;
+    if (!page.has_more) break;
+  }
+  return { after, incoming };
+}
+
+function mergeConfirmedOrder(order, confirmed) {
+  const items = new Map(order.rounds.flatMap(round => round.items.map(item => [item.id, item])));
+  return { ...order, ...confirmed, rounds: confirmed.rounds.map(round => ({
+    ...round, items: round.items.map(item => ({ ...items.get(item.id), ...item })),
+  })) };
+}
+
 function beep() {
   try {
     const ctx = new AudioContext();
@@ -40,51 +58,72 @@ function beep() {
 
 export function useRegister(sound) {
   const [snapshot, set] = useState(null);
-  const [error, fail] = useState("");
+  const [error, fail] = useState(null);
   const [notifications, notify] = useState([]);
   const cursor = useRef(null);
+  const active = useRef(null);
   const [revision, bump] = useState(0);
-  const refresh = () => bump(n => n + 1);
+  const refresh = () => {
+    active.current?.abort();
+    bump(n => n + 1);
+  };
+
+  function applyOrder(confirmed) {
+    set(previous => previous && {
+      ...previous,
+      orders: previous.orders.flatMap(order => order.id !== confirmed.id ? [order] :
+        confirmed.status === "open" ? [mergeConfirmedOrder(order, confirmed)] : []),
+    });
+    if (confirmed.status !== "open") {
+      notify(old => old.filter(event => event.order_id !== confirmed.id));
+    }
+  }
   useEffect(() => {
-    let timer, lastLoad = 0, lastPermissions = "";
+    let timer, lastLoad = 0, lastPermissions = "", lastCursor = null, orders = [];
+    let retryDelay = 5000;
     const controller = new AbortController();
+    active.current = controller;
     const read = async () => {
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(18000)]);
         const register = await client.request("register/", { signal });
-        const incoming = [];
-        let after = cursor.current ?? register.after;
-        while (after < register.after) {
-          const page = await client.request("events/?after=" + after, { signal });
-          incoming.push(...page.results.filter(e => ["order_opened", "items_added", "transferred"].includes(e.action)));
-          after = page.next_after;
-          if (!page.has_more) break;
-        }
+        const activity = readNotifications(cursor.current ?? register.after, register.after, signal).catch(() => null);
         const permissions = JSON.stringify(register.permissions);
-        if (permissions !== lastPermissions || after !== cursor.current || Date.now() - lastLoad >= 20000) {
-          const [orders, tables] = await Promise.all([
+        if (permissions !== lastPermissions || register.after !== lastCursor || Date.now() - lastLoad >= 20000) {
+          const [freshOrders, tables] = await Promise.all([
             all("orders/?status=open&page=", signal),
             register.permissions.view_tables ? all("tables/?page=", signal) : [],
           ]);
           if (signal.aborted) return;
-          const openOrderIds = new Set(orders.map(order => order.id));
-          const newNotifications = incoming.reverse().filter(event => openOrderIds.has(event.order_id));
+          orders = freshOrders;
+          const openIds = new Set(orders.map(order => order.id));
           set({ ...register, orders, tables, version: Date.now() });
-          notify(old => [...newNotifications, ...old.filter(event => openOrderIds.has(event.order_id))].slice(0, 30));
-          if (newNotifications.length && sound) beep();
+          notify(old => old.filter(event => openIds.has(event.order_id)));
           lastLoad = Date.now();
           lastPermissions = permissions;
+          lastCursor = register.after;
         }
-        if (signal.aborted) return;
-        cursor.current = after;
-        fail("");
+        fail(null);
+        retryDelay = 5000;
+        const events = await activity;
+        if (!events || signal.aborted) return;
+        cursor.current = events.after;
+        if (events.incoming.length) {
+          const openIds = new Set(orders.map(order => order.id));
+          const incoming = events.incoming.reverse().filter(event => openIds.has(event.order_id));
+          notify(old => [...incoming, ...old].slice(0, 30));
+          if (incoming.length && sound) beep();
+        }
       } catch (e) {
-        if (!controller.signal.aborted) fail(e.message || "Server unavailable.");
+        if (!controller.signal.aborted) {
+          fail(e);
+          retryDelay = e.needsTunnelSignIn ? 5000 : 2000;
+        }
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(read, 5000);
+        if (!controller.signal.aborted) timer = setTimeout(read, retryDelay);
       }
     };
-    const offline = () => fail("Offline. Changes and collections are paused.");
+    const offline = () => fail(new Error("Offline. Changes and collections are paused."));
     window.addEventListener("online", refresh);
     window.addEventListener("offline", offline);
     read();
@@ -95,7 +134,7 @@ export function useRegister(sound) {
       window.removeEventListener("offline", offline);
     };
   }, [revision, sound]);
-  return { snapshot, error, refresh, notifications, clear: () => notify([]) };
+  return { snapshot, error: error?.message, needsTunnelSignIn: error?.needsTunnelSignIn, refresh, applyOrder, notifications, clear: () => notify([]) };
 }
 
 export function useActions(user, sync) {
@@ -135,6 +174,12 @@ export function useActions(user, sync) {
     freeze(sync.snapshot.version);
     if (confirmation) announce({ message: confirmation });
   });
+  const changeRound = (orderId, roundId, status, reason) => act(async () => {
+    const order = await client.request("orders/" + orderId + "/rounds/" + roundId + "/", {
+      method: "PATCH", payload: { status, reason }, signal: AbortSignal.timeout(15000),
+    });
+    sync.applyOrder(order);
+  });
   function itemsAdded(id) {
     freeze(sync.snapshot.version);
     announce({message:"Items added to bill #" + id + "."});
@@ -171,5 +216,5 @@ export function useActions(user, sync) {
       : { message: "Request stopped. Check the drawer or external provider before recording another payment." });
   });
   const saving = busy || settlingVersion === sync.snapshot?.version;
-  return { busy: saving || Boolean(sync.error), saving, notice, announce, change, itemsAdded, collect, refund, pending, reconcile, print, receipt, preview };
+  return { busy: saving || Boolean(sync.error), saving, notice, announce, change, changeRound, itemsAdded, collect, refund, pending, reconcile, print, receipt, preview };
 }

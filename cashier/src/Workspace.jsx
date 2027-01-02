@@ -42,7 +42,7 @@ export function Round({ batch, number, order, actions, permissions, zone, money,
   // Only replace controls that were on screen. Older served rounds stay compact.
   const [hadControls] = useState(Boolean(next) && order.status === "open");
   function update(status, note = "") {
-    actions.change("orders/" + order.id + "/rounds/" + batch.id + "/", "PATCH", { status, reason: note });
+    actions.changeRound(order.id, batch.id, status, note);
   }
   return <section className={"round " + batch.status}>
     <div className="pair round-info" aria-live="polite" aria-atomic="true" title={dateTime(batch.created_at, zone)}>
@@ -183,7 +183,7 @@ function ActiveOrder({ order, data, actions, compact, openOrders = null, billing
   const paying = compact && (payment || billingPayment) && canCollect;
   function confirmCancellation(reason) {
     if (!cancelBatch) return;
-    actions.change("orders/" + order.id + "/rounds/" + cancelBatch.id + "/", "PATCH", { status: "cancelled", reason });
+    actions.changeRound(order.id, cancelBatch.id, "cancelled", reason);
     chooseRound(null);
   }
   const blocked = !canCollect || actions.busy || !!actions.pending.length;

@@ -684,7 +684,11 @@ try {
       active.rounds = [...previous, last];
       const billsPath = url => url.pathname === "/api/orders/" && url.searchParams.get("status") === "open";
       const roundPath = "**/api/orders/3/rounds/3/";
-      await page.route(billsPath, route => route.fulfill({json:{count:1,results:[active],next:null,previous:null}}));
+      let billsResponse;
+      await page.route(billsPath, async route => {
+        await billsResponse?.promise;
+        return route.fulfill({json:{count:1,results:[active],next:null,previous:null}});
+      });
       let roundResponse;
       await page.route(roundPath, async route => {
         assert.equal(route.request().method(),"PATCH");
@@ -751,6 +755,8 @@ try {
         if (!mobile) assert(await btn("Split bill").isDisabled());
         assert.deepEqual(await btn("Cancel round").boundingBox(),cancel,"Round controls moved");
         roundResponse = Promise.withResolvers();
+        const delayRefresh = mobile && step === "ready";
+        if (delayRefresh) billsResponse = Promise.withResolvers();
         try {
           await btn(action).click();
           await page.locator(".detail[aria-busy=true]").waitFor();
@@ -759,7 +765,21 @@ try {
         } finally {
           roundResponse.resolve();
         }
-        await page.locator(".round:last-child."+step).waitFor();
+        try {
+          await page.locator(".round:last-child."+step).waitFor();
+          if (delayRefresh) {
+            await btn("Billing").click();
+            await page.getByRole("heading",{name:"Open bills",exact:true}).waitFor();
+            await btn("Orders").click();
+            await page.locator(".round:last-child.ready").waitFor();
+            await page.locator(".bill-lines").evaluate(el => el.scrollTop = el.scrollHeight);
+          }
+        } finally {
+          if (delayRefresh) {
+            billsResponse.resolve();
+            billsResponse = null;
+          }
+        }
         if (mobile) await page.locator(".order-picker").click();
         await page.locator('.ticket[aria-pressed="true"] .tag').getByText(badge,{exact:true}).waitFor();
         if (mobile) await btn("Close orders").click();

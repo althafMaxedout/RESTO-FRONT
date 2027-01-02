@@ -45,7 +45,7 @@ export function createClient(storageKey, { devTunnelSession = false } = {}) {
     if (!response.ok) {
       if (devTunnelSession && isDevTunnelPage() &&
           (response.type === "opaqueredirect" || (response.status === 401 && !json))) {
-        throw Object.assign(new Error("Reconnect to the private VS Code link to continue."), { code: "connection" });
+        throw Object.assign(new Error("Reconnect to the private VS Code link to continue."), { code: "connection", needsTunnelSignIn: true });
       }
       if (response.status === 401 && requestToken && token === requestToken) {
         save(null);

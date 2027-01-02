@@ -187,9 +187,11 @@ function Register({ user, signOut, appearance }) {
     void signOut().catch(() => {});
   };
   useEffect(() => {
+    if (page !== "Tables & seats" && account !== true) return;
+    tick(Date.now());
     const timer = setInterval(() => tick(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [page, account]);
   useEffect(() => {
     function keyboard(e) {
       if (document.querySelector("dialog[open]")) return;
@@ -241,7 +243,7 @@ function Register({ user, signOut, appearance }) {
           </button>
         </div>
       </header>
-      {sync.error && <div className="alert" role="alert"><CloudOff size={17}/>Data may be stale. {sync.error}<button onClick={() => reconnectHref ? location.assign(reconnectHref) : sync.refresh()}>Reconnect</button></div>}
+      {sync.error && <div className="alert" role="alert"><CloudOff size={17}/>Data may be stale. {sync.error}<button onClick={() => sync.needsTunnelSignIn && reconnectHref ? location.assign(reconnectHref) : sync.refresh()}>Reconnect</button></div>}
       {actions.notice && <div className={actions.notice.error ? "alert" : "message"} role="status">
         {actions.notice.error ? <CircleAlert size={18}/> : <Check size={18}/>} {actions.notice.message}
         {actions.notice.bill && <button disabled={actions.busy} onClick={() => actions.print(actions.notice.bill)}>Print receipt</button>}
